@@ -1,0 +1,32 @@
+# ---------- IDE ----------
+.idea/
+*.iml
+rebel.xml
+.vscode/
+*.swp
+
+# ---------- 后端 ----------
+backend/**/target/
+backend/**/logs/
+**/*.log
+# 单 jar 构建时前端产物会临时落到 static/，属于构建产物，不入库
+backend/jeecg-module-system/jeecg-system-start/src/main/resources/static/
+
+# ---------- 前端 ----------
+frontend/node_modules/
+frontend/dist/
+frontend/dist-*/
+frontend/.vite/
+frontend/.eslintcache
+
+# ---------- 本地环境 / 许可证信息 ----------
+**/.env.*.local
+**/application-local.yml
+
+# ---------- 归档：内层 git 仓库的备份，不入库 ----------
+.git-archive/
+
+# ---------- 系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini

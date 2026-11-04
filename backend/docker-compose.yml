@@ -1,0 +1,94 @@
+# ---------------------------------------------------------------------------
+# 一键起整套环境：MySQL（含建库/演示数据/补丁）+ Redis + 后端单 jar
+#
+# 使用：
+#   backend/tools/build-all.sh          # 先打 jar（前端已并在 static/ 里）
+#   docker compose up -d --build        # 再起容器
+#   浏览器打开 http://localhost:8080/jeecg-boot/
+#
+# 说明：
+#   * MySQL 的初始化脚本只在数据卷为空时执行一次；要重新初始化用
+#     `docker compose down -v`
+#   * 数据库账号密码与 application-dev.yml 保持一致（root / 123456），
+#     容器内通过环境变量把 host 改成服务名 mysql / redis
+# ---------------------------------------------------------------------------
+services:
+  mysql:
+    build:
+      context: ./db
+    image: xingchen-wms-mysql:8.0
+    container_name: xingchen-wms-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: xingchenwms
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --explicit_defaults_for_timestamp=true
+      - --lower_case_table_names=1
+      - --max_allowed_packet=128M
+      - --default-authentication-plugin=caching_sha2_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 初始化脚本导入 14MB 数据需要时间，用 mysqladmin ping + 重试兜住
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    networks:
+      - wms
+
+  redis:
+    image: redis:5
+    container_name: xingchen-wms-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - wms
+
+  app:
+    build:
+      context: ./jeecg-module-system/jeecg-system-start
+    image: xingchen-wms-app:1.0
+    container_name: xingchen-wms-app
+    restart: on-failure
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      # 覆盖 application-dev.yml 里的 127.0.0.1，指向容器服务名
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL: >-
+        jdbc:mysql://mysql:3306/xingchenwms?characterEncoding=UTF-8&useUnicode=true&useSSL=false&tinyInt1isBit=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME: root
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      # JWT 签名密钥，生产必须换成随机值，否则 token 可被伪造
+      JEECG_SIGNATURE_SECRET: ${JEECG_SIGNATURE_SECRET:-be178737e757db0f37e91e2736ac98ca733d165d65a13dfcd6b0a8196400f2bc}
+    ports:
+      - "8080:8080"
+    networks:
+      - wms
+
+volumes:
+  mysql-data:
+
+networks:
+  wms:
+    name: xingchen_wms

@@ -1,0 +1,458 @@
+{
+  "wms_warehouses": {
+    "enabled": true,
+    "module": "base/warehouse",
+    "entity": "WmsWarehouses",
+    "title": "仓库",
+    "path": "/base/wmsWarehouses",
+    "dicts": {
+      "warehouseAttr": "warehouse_attr",
+      "status": "wms_status"
+    }
+  },
+  "wms_storage_zones": {
+    "enabled": true,
+    "module": "base/zone",
+    "entity": "WmsStorageZones",
+    "title": "库区",
+    "path": "/base/wmsStorageZones",
+    "dicts": {
+      "zoneType": "zone_type",
+      "status": "wms_status",
+      "isSellable": "yn"
+    },
+    "extra_fields": [
+      {
+        "field": "warehouseName",
+        "comment": "仓库名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_storage_locations": {
+    "enabled": true,
+    "module": "base/location",
+    "entity": "WmsStorageLocations",
+    "title": "储位",
+    "path": "/base/wmsStorageLocations",
+    "dicts": {
+      "locationCategory": "location_category",
+      "status": "wms_status",
+      "isSellable": "yn"
+    },
+    "extra_fields": [
+      {
+        "field": "warehouseName",
+        "comment": "仓库名称",
+        "type": "String"
+      },
+      {
+        "field": "zoneName",
+        "comment": "库区名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_cargo_owners": {
+    "enabled": true,
+    "module": "base/owner",
+    "entity": "WmsCargoOwners",
+    "title": "货主",
+    "path": "/goods/wmsCargoOwners",
+    "dicts": {
+      "status": "wms_status"
+    }
+  },
+  "wms_carrier": {
+    "enabled": true,
+    "module": "base/carrier",
+    "entity": "WmsCarrier",
+    "title": "承运商",
+    "path": "/goods/wmsCarrier",
+    "dicts": {
+      "status": "wms_status"
+    }
+  },
+  "wms_product_categories": {
+    "enabled": true,
+    "module": "base/product",
+    "entity": "WmsProductCategories",
+    "title": "商品分类",
+    "path": "/goods/wmsProductCategories",
+    "dicts": {
+      "status": "wms_status"
+    }
+  },
+  "wms_product_brand": {
+    "enabled": true,
+    "module": "base/product",
+    "entity": "WmsProductBrand",
+    "title": "商品品牌",
+    "path": "/goods/wmsProductBrand",
+    "dicts": {
+      "status": "wms_status"
+    }
+  },
+  "wms_products": {
+    "enabled": true,
+    "module": "base/product",
+    "entity": "WmsProducts",
+    "title": "商品",
+    "path": "/goods/wmsProducts",
+    "dicts": {
+      "status": "wms_status"
+    }
+  },
+  "wms_products_batchnum": {
+    "enabled": true,
+    "module": "base/product",
+    "entity": "WmsProductsBatchnum",
+    "title": "商品批次",
+    "path": "/base/wmsProductsBatchnum",
+    "dicts": {}
+  },
+  "wms_product_images": {
+    "enabled": true,
+    "module": "base/product",
+    "entity": "WmsProductImages",
+    "title": "商品图片",
+    "path": "/goods/wmsProductImages",
+    "dicts": {
+      "isDefault": "yn"
+    }
+  },
+  "wms_packaging_material": {
+    "enabled": true,
+    "module": "base/material",
+    "entity": "WmsPackagingMaterial",
+    "title": "包装耗材",
+    "path": "/goods/wmsPackagingMaterial",
+    "dicts": {
+      "materialType": "material_type",
+      "status": "wms_status"
+    }
+  },
+  "wms_stock_in_orders": {
+    "enabled": true,
+    "module": "inorder",
+    "entity": "WmsStockInOrders",
+    "title": "入库单",
+    "path": "/inorder/wmsStockInOrders",
+    "dicts": {
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "ownerName",
+        "comment": "货主名称",
+        "type": "String"
+      },
+      {
+        "field": "warehouseName",
+        "comment": "仓库名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_stock_in_order_items": {
+    "enabled": true,
+    "module": "inorder",
+    "entity": "WmsStockInOrderItems",
+    "title": "入库单明细",
+    "path": "/inorder/wmsStockInOrderItems",
+    "dicts": {
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "productName",
+        "comment": "商品名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_tasks": {
+    "enabled": true,
+    "module": "wmstask",
+    "entity": "WmsTasks",
+    "title": "作业任务",
+    "path": "/wmstask/wmsTasks",
+    "dicts": {
+      "taskType": "task_type"
+    },
+    "extra_fields": [
+      {
+        "field": "productName",
+        "comment": "商品名称",
+        "type": "String"
+      },
+      {
+        "field": "warehouseName",
+        "comment": "仓库名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_tasks_records": {
+    "enabled": true,
+    "module": "wmstask",
+    "entity": "WmsTasksRecords",
+    "title": "作业记录",
+    "path": "/wmstask/wmsTasksRecords",
+    "dicts": {
+      "taskType": "task_type",
+      "inventoryAttribute": "inventory_attribute"
+    },
+    "extra_fields": [
+      {
+        "field": "productName",
+        "comment": "商品名称",
+        "type": "String"
+      },
+      {
+        "field": "warehouseName",
+        "comment": "仓库名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_inventory": {
+    "enabled": true,
+    "module": "inventory",
+    "entity": "WmsInventory",
+    "title": "库存",
+    "path": "/inventory/wmsInventory",
+    "dicts": {
+      "isSellable": "yn"
+    },
+    "extra_fields": [
+      {
+        "field": "productName",
+        "comment": "商品名称",
+        "type": "String"
+      },
+      {
+        "field": "warehouseName",
+        "comment": "仓库名称",
+        "type": "String"
+      },
+      {
+        "field": "ownerName",
+        "comment": "货主名称",
+        "type": "String"
+      }
+    ],
+    "handwritten": true
+  },
+  "wms_inventory_trans": {
+    "enabled": true,
+    "module": "inventory",
+    "entity": "WmsInventoryTrans",
+    "title": "库存流水",
+    "path": "/inventory/wmsInventoryTrans",
+    "dicts": {
+      "transactionType": "inventory_transaction_type"
+    }
+  },
+  "wms_out_orders": {
+    "enabled": true,
+    "module": "outorder",
+    "entity": "WmsOutOrders",
+    "title": "出库单",
+    "path": "/outorder/wmsOutOrders",
+    "dicts": {
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "ownerName",
+        "comment": "货主名称",
+        "type": "String"
+      },
+      {
+        "field": "warehouseName",
+        "comment": "仓库名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_out_orders_items": {
+    "enabled": true,
+    "module": "outorder",
+    "entity": "WmsOutOrdersItems",
+    "title": "出库单明细",
+    "path": "/outorder/wmsOutOrdersItems",
+    "dicts": {
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "productName",
+        "comment": "商品名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_out_orders_allocation": {
+    "enabled": true,
+    "module": "outorder",
+    "entity": "WmsOutOrdersAllocation",
+    "title": "出库分配明细",
+    "path": "/outorder/wmsOutOrdersAllocation",
+    "dicts": {
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "productName",
+        "comment": "商品名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_shipment": {
+    "enabled": true,
+    "module": "shipment",
+    "entity": "WmsShipment",
+    "title": "发运单",
+    "path": "/shipment/wmsShipment",
+    "dicts": {
+      "shipmentType": "shipment_type",
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "carrierName",
+        "comment": "承运商名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_shipment_detail": {
+    "enabled": true,
+    "module": "shipment",
+    "entity": "WmsShipmentDetail",
+    "title": "发运明细",
+    "path": "/shipment/wmsShipmentDetail",
+    "dicts": {}
+  },
+  "wms_wave_master": {
+    "enabled": true,
+    "module": "wave",
+    "entity": "WmsWaveMaster",
+    "title": "波次",
+    "path": "/wave/wmsWaveMaster",
+    "dicts": {
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "warehouseName",
+        "comment": "仓库名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_wave_strategy": {
+    "enabled": true,
+    "module": "wave",
+    "entity": "WmsWaveStrategy",
+    "title": "波次策略",
+    "path": "/wave/waveStrategy",
+    "dicts": {
+      "priority": "priority"
+    }
+  },
+  "wms_wave_sku_summary": {
+    "enabled": true,
+    "module": "wave",
+    "entity": "WmsWaveSkuSummary",
+    "title": "波次SKU汇总",
+    "path": "/wave/wmsWaveSkuSummary",
+    "dicts": {
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "productName",
+        "comment": "商品名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_shortage_registration": {
+    "enabled": true,
+    "module": "wave",
+    "entity": "WmsShortageRegistration",
+    "title": "缺货登记",
+    "path": "/wave/wmsShortageRegistration",
+    "dicts": {
+      "status": "wms_status"
+    },
+    "extra_fields": [
+      {
+        "field": "productName",
+        "comment": "商品名称",
+        "type": "String"
+      }
+    ]
+  },
+  "wms_iot_device": {
+    "enabled": true,
+    "module": "iot/device",
+    "entity": "WmsIotDevice",
+    "title": "IoT设备",
+    "path": "/iot/manage/device",
+    "dicts": {
+      "isEnable": "yn",
+      "deviceStatus": "device_status_dict"
+    }
+  },
+  "wms_iot_alert_log": {
+    "enabled": true,
+    "module": "iot/alert",
+    "entity": "WmsIotAlertLog",
+    "title": "IoT告警日志",
+    "path": "/iot/manage/alertLog",
+    "dicts": {
+      "alertLevel": "alert_level_dict"
+    }
+  },
+  "wms_iot_alert_rule": {
+    "enabled": true,
+    "module": "iot/alert",
+    "entity": "WmsIotAlertRule",
+    "title": "IoT告警规则",
+    "path": "/iot/manage/alertRule",
+    "dicts": {
+      "alertLevel": "alert_level_dict",
+      "isEnable": "yn"
+    }
+  },
+  "wms_iot_monitor_config": {
+    "enabled": true,
+    "module": "iot/monitor",
+    "entity": "WmsIotMonitorConfig",
+    "title": "IoT监控配置",
+    "path": "/iot/manage/monitor",
+    "dicts": {}
+  },
+  "wms_iot_product": {
+    "enabled": true,
+    "module": "iot/product",
+    "entity": "WmsIotProduct",
+    "title": "IoT产品",
+    "path": "/iot/manage/product",
+    "dicts": {
+      "networkMode": "network_mode"
+    }
+  },
+  "wms_iot_product_model": {
+    "enabled": true,
+    "module": "iot/model",
+    "entity": "WmsIotProductModel",
+    "title": "IoT物模型",
+    "path": "/iot/manage/model",
+    "dicts": {}
+  }
+}
