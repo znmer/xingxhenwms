@@ -41,7 +41,10 @@ const userStore = useUserStore();
    * 获取仓库信息
    */
   async function getWarehouses(params?){
-    return defHttp.get({ url: '/warehouse/wmsWarehouses/list', params });
+    // 后端实际路径是 /base/wmsWarehouses（见 WmsWarehousesController），
+    // 原来写成 /warehouse/... 会落到静态资源处理，浏览器里表现为
+    // 「No static resource warehouse/wmsWarehouses/list」，仓库下拉因此永远是空的。
+    return defHttp.get({ url: '/base/wmsWarehouses/list', params });
   }
   /**
    *加载仓库信息

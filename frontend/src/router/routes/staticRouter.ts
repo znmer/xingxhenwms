@@ -20,4 +20,24 @@ export const AI_ROUTE: AppRouteRecordRaw = {
   ],
 };
 
-export const staticRoutesList = [AI_ROUTE];
+export const ASSISTANT_ROUTE: AppRouteRecordRaw = {
+  path: '',
+  name: 'assistant-parent',
+  component: LAYOUT,
+  meta: {
+    title: '智能助手',
+  },
+  children: [
+    {
+      path: '/assistant',
+      name: 'WmsAssistant',
+      component: () => import('/@/views/assistant/index.vue'),
+      meta: {
+        title: '智能问数与运营助手',
+        ignoreAuth: false,
+      },
+    },
+  ],
+};
+
+export const staticRoutesList = [AI_ROUTE, ASSISTANT_ROUTE];

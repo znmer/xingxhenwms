@@ -116,6 +116,7 @@ import {ref, watch, computed, unref} from 'vue';
   import Bar from '/@/components/chart/Bar.vue';
   import RankList from '/@/components/chart/RankList.vue';
 import {defHttp} from "@/utils/http/axios";
+import { useUserStore } from '/@/store/modules/user';
 
 
 
@@ -387,10 +388,24 @@ outOrderData();
 rankListData();
 
 /**
- * 获取仓库信息
+ * 当前选中的仓库。
+ * 父组件切换仓库时会先写入 userStore 再调这里的方法，所以每次现取即可；
+ * 没选仓库时传 undefined，后端按全部仓库汇总。
+ */
+function currentWarehouseId() {
+  const store = useUserStore();
+  return unref(store.getWarehouse) || undefined;
+}
+/**
+ * 获取待办任务
+ *
+ * 注意：这个文件里原本四个方法全都请求 /bigscreen/todo-tasks，
+ * 而那个接口后端从来没有实现过，所以进首页必弹
+ * 「No static resource bigscreen/todo-tasks」。
+ * 现在按语义拆成四个接口，见 BigscreenController。
  */
 async function getTodoTaskList(params?){
-  return defHttp.get({ url: '/bigscreen/todo-tasks', params });
+  return defHttp.get({ url: '/bigscreen/todo-tasks', params: { warehouseId: currentWarehouseId(), ...params } });
 }
 /**
  *加载待办任务
@@ -406,7 +421,7 @@ async function todoTaskList() {
  * 获取入库趋势
  */
 async function getInOrderData(params?){
-   return defHttp.get({ url: '/bigscreen/todo-tasks', params });
+   return defHttp.get({ url: '/bigscreen/in-order-trend', params: { warehouseId: currentWarehouseId(), ...params } });
 }
 /**
  * 加载入库趋势
@@ -422,7 +437,7 @@ async function inOrderData() {
  * 获取出库趋势
  */
 async function getOutOrderData(params?){
-  // return defHttp.get({ url: '/bigscreen/todo-tasks', params });
+  return defHttp.get({ url: '/bigscreen/out-order-trend', params: { warehouseId: currentWarehouseId(), ...params } });
 }
 /**
  * 加载入库趋势
@@ -438,7 +453,7 @@ async function outOrderData() {
  * 获取货主出库统计
  */
 async function getRankList(params?){
-  // return defHttp.get({ url: '/bigscreen/todo-tasks', params });
+  return defHttp.get({ url: '/bigscreen/owner-rank', params: { warehouseId: currentWarehouseId(), ...params } });
 }
 /**
  * 加载货主出库统计

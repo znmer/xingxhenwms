@@ -117,7 +117,8 @@ function handleChange() {
  * 获取仓库信息
  */
 async function getWarehouses(params?){
-  return defHttp.get({ url: '/warehouse/wmsWarehouses/list', params });
+  // 同 dashboard/bigscreen：真实路径带 /base 前缀，写错会导致仓库列表为空
+  return defHttp.get({ url: '/base/wmsWarehouses/list', params });
 }
   // 获取早中晚
   const getTime = () => {
