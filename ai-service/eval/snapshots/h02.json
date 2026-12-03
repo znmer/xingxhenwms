@@ -1,0 +1,1 @@
+{"sql": "SELECT o.owner_name AS k, COUNT(*) AS v FROM wms_products p JOIN wms_cargo_owners o ON o.id = p.owner_id GROUP BY o.owner_name HAVING COUNT(*) > 3 ORDER BY k", "columns": ["k", "v"], "rows": [["SIM优选贸易", 80], ["SIM华东供应链", 80], ["SIM跨境直邮", 80], ["千途通物流", 4]]}

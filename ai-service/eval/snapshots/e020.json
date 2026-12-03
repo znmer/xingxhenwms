@@ -1,0 +1,1 @@
+{"sql": "SELECT o.owner_name AS k, COUNT(*) AS v FROM wms_out_orders t JOIN wms_cargo_owners o ON o.id=t.owner_id GROUP BY o.owner_name ORDER BY k", "columns": ["k", "v"], "rows": [["SIM优选贸易", 1999], ["SIM华东供应链", 2001], ["SIM跨境直邮", 2000], ["北京传智教育", 14], ["千途通物流", 19], ["江西兰宝贸易有限公司", 19]]}

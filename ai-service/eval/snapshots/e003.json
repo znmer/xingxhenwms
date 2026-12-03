@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(DISTINCT product_id) AS v FROM wms_inventory WHERE available_quantity > 0", "columns": ["v"], "rows": [[237]]}

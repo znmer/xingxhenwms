@@ -1,0 +1,1 @@
+{"sql": "SELECT w.warehouse_name AS k, ROUND(AVG(m.total_orders),2) AS v FROM wms_wave_master m JOIN wms_warehouses w ON w.id=m.warehouse_id GROUP BY w.warehouse_name ORDER BY k", "columns": ["k", "v"], "rows": [["SIM华东仓", 0.0], ["SIM华北仓", 0.0], ["中原01号仓库", 1.24], ["中原02号仓库", 1.33]]}

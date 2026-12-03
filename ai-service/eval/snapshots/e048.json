@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(DISTINCT order_id) AS v FROM wms_stock_in_order_items WHERE received_quantity < expected_quantity", "columns": ["v"], "rows": [[216]]}

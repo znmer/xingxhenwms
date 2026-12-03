@@ -1,0 +1,1 @@
+{"sql": "SELECT w.warehouse_name AS k, COUNT(*) AS v FROM wms_wave_master m JOIN wms_warehouses w ON w.id=m.warehouse_id GROUP BY w.warehouse_name ORDER BY k", "columns": ["k", "v"], "rows": [["SIM华东仓", 48], ["SIM华北仓", 52], ["中原01号仓库", 29], ["中原02号仓库", 3]]}

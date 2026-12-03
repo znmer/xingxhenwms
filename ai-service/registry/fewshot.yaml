@@ -1,0 +1,162 @@
+# Few-shot 示例库
+#
+# 挑选原则（不是随手凑 12 个）：
+#   1. 每个例子对应一个"容易写错"的模式：口径、状态码、时间边界、join 路径、Top-N、比率
+#   2. 例子里的列名必须是真实存在的（写错会教坏模型）
+#   3. 例子带 note 说明"为什么这么写"，这个 note 也会进 prompt —— 比单纯给 SQL 效果好
+#
+# 维护方式：评测集里出现新的失败模式，就补一个例子进来，这是准确率提升最主要的来源。
+
+version: 1
+examples:
+  - q: 现在库存一共有多少件
+    sql: |
+      SELECT SUM(available_quantity) AS 可用库存件数, COUNT(DISTINCT product_id) AS SKU数
+      FROM wms_inventory
+    note: 问「库存有多少」默认用可用量 available_quantity，不是 stock_quantity；同时给出 SKU 数更有信息量。
+
+  - q: 各货主当前的可用库存排名
+    sql: |
+      SELECT o.owner_name AS 货主, SUM(i.available_quantity) AS 可用库存件数
+      FROM wms_inventory i
+      JOIN wms_cargo_owners o ON o.id = i.owner_id
+      GROUP BY o.owner_name
+      ORDER BY 可用库存件数 DESC
+      LIMIT 20
+    note: 货主名在 wms_cargo_owners.owner_name，库存表只有 owner_id，必须 join 才能出中文名。
+
+  - q: 本周每天的发货单量
+    sql: |
+      SELECT DATE(actual_ship_time) AS 日期, COUNT(*) AS 发货单量, SUM(total_quantity) AS 发货件数
+      FROM wms_out_orders
+      WHERE actual_ship_time >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+        AND actual_ship_time < DATE_ADD(DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY), INTERVAL 7 DAY)
+      GROUP BY DATE(actual_ship_time)
+      ORDER BY 日期
+    note: 「本周」用 WEEKDAY 取本周一；统计发货必须按 actual_ship_time 过滤，不是 create_time。
+
+  - q: 有多少出库单已经发货了
+    sql: |
+      SELECT COUNT(*) AS 已发货单量
+      FROM wms_out_orders
+      WHERE status = 'SHIPPED'
+    note: 状态字段存的是 code 'SHIPPED'，不是中文「已发货」。中文到 code 的映射见字典。
+
+  - q: 临期 30 天内的库存有多少
+    sql: |
+      SELECT COUNT(DISTINCT batch_number) AS 临期批次数, SUM(available_quantity) AS 临期可用件数
+      FROM wms_inventory
+      WHERE expiry_date IS NOT NULL
+        AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+    note: 必须加 expiry_date IS NOT NULL，否则不管理效期的批次会被误算成临期。
+
+  - q: 本周出库件数最多的 10 个 SKU
+    sql: |
+      SELECT p.product_name AS 商品, p.product_code AS SKU编码, SUM(oi.picked_quantity) AS 出库件数
+      FROM wms_out_orders_items oi
+      JOIN wms_out_orders o ON o.id = oi.order_id
+      JOIN wms_products p ON p.id = oi.sku_id
+      WHERE o.actual_ship_time >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+      GROUP BY p.product_name, p.product_code
+      ORDER BY 出库件数 DESC
+      LIMIT 10
+    note: 出库明细的商品字段叫 sku_id（不是 product_id），关联 wms_products.id；时间条件要在主表上加。
+
+  - q: 各仓的发货及时率
+    sql: |
+      SELECT w.warehouse_name AS 仓库,
+             ROUND(SUM(CASE WHEN o.actual_ship_time IS NOT NULL AND o.expected_ship_time IS NOT NULL
+                            AND o.actual_ship_time <= o.expected_ship_time THEN 1 ELSE 0 END)
+                   / NULLIF(COUNT(*), 0), 4) AS 发货及时率
+      FROM wms_out_orders o
+      JOIN wms_warehouses w ON w.id = o.warehouse_id
+      WHERE o.actual_ship_time IS NOT NULL
+      GROUP BY w.warehouse_name
+      ORDER BY 发货及时率 DESC
+    note: 比率必须用 NULLIF 防除零；分母只算已发货单，否则未发货单会把及时率拉低。
+
+  - q: 这周缺货最多的 5 个商品
+    sql: |
+      SELECT p.product_name AS 商品, SUM(s.shortage_quantity) AS 缺货件数
+      FROM wms_shortage_registration s
+      JOIN wms_products p ON p.id = s.product_id
+      WHERE s.create_time >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+      GROUP BY p.product_name
+      ORDER BY 缺货件数 DESC
+      LIMIT 5
+    note: 缺货登记表没有 owner_id / warehouse_id，按货主或仓库过滤必须经波次表桥接。
+
+  - q: 哪些波次的拣货进度不到一半
+    sql: |
+      SELECT w.wave_no AS 波次号, w.total_orders AS 订单数,
+             SUM(s.picked_quantity) AS 已拣件数, SUM(s.allocated_quantity) AS 应拣件数,
+             ROUND(SUM(s.picked_quantity) / NULLIF(SUM(s.allocated_quantity), 0), 4) AS 拣货进度
+      FROM wms_wave_master w
+      JOIN wms_wave_sku_summary s ON s.wave_id = w.id
+      WHERE w.status IN ('PICKING', 'CREATED')
+      GROUP BY w.wave_no, w.total_orders
+      HAVING 拣货进度 < 0.5
+      ORDER BY 拣货进度
+    note: 拣货进度要按明细汇总算，波次主表的 picked_quantity 是冗余字段，可能没同步。
+
+  - q: 每个作业员今天完成了多少拣货任务
+    sql: |
+      SELECT t.operator AS 作业员, COUNT(*) AS 任务数, SUM(t.completed_quantity) AS 完成件数
+      FROM wms_tasks t
+      WHERE t.task_type LIKE '%PICKING%'
+        AND DATE(t.completed_at) = CURDATE()
+      GROUP BY t.operator
+      ORDER BY 完成件数 DESC
+    note: operator 存的是姓名字符串不是用户 id；task_type 值形如 PICKING_TASK。
+
+  - q: 储位利用率最高的 5 个仓库
+    sql: |
+      SELECT w.warehouse_name AS 仓库,
+             COUNT(DISTINCT l.location_code) AS 储位总数,
+             COUNT(DISTINCT i.location_code) AS 有货储位数,
+             ROUND(COUNT(DISTINCT i.location_code) / NULLIF(COUNT(DISTINCT l.location_code), 0), 4) AS 利用率
+      FROM wms_storage_locations l
+      JOIN wms_warehouses w ON w.id = l.warehouse_id
+      LEFT JOIN wms_inventory i ON i.location_code = l.location_code AND i.stock_quantity > 0
+      GROUP BY w.warehouse_name
+      ORDER BY 利用率 DESC
+      LIMIT 5
+    note: 储位用 location_code 字符串关联，不是 id；LEFT JOIN 保证空仓也能算出来。
+
+  - q: 最近 7 天的库存出入库净变动
+    sql: |
+      SELECT DATE(transaction_time) AS 日期,
+             SUM(CASE WHEN change_quantity > 0 THEN change_quantity ELSE 0 END) AS 入库件数,
+             SUM(CASE WHEN change_quantity < 0 THEN -change_quantity ELSE 0 END) AS 出库件数,
+             SUM(change_quantity) AS 净变动
+      FROM wms_inventory_trans
+      WHERE transaction_time >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+      GROUP BY DATE(transaction_time)
+      ORDER BY 日期
+    note: 流水表用正负号表示方向，出库要取负号转正；transaction_type 是字符串枚举不是字典。
+
+  - q: 库存周转天数是多少
+    sql: |
+      SELECT ROUND(
+               (SELECT AVG(available_quantity) FROM wms_inventory)
+               / NULLIF((SELECT SUM(-change_quantity) FROM wms_inventory_trans
+                         WHERE change_quantity < 0
+                           AND transaction_time >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)) / 30, 0)
+             , 2) AS 库存周转天数_近似
+    note: 这是近似口径（当前平均库存 ÷ 近 30 天日均出库），系统没有库存历史快照，回答时必须说明是近似值。
+
+  - q: 每个货主有多少个SKU
+    sql: |
+      SELECT o.owner_name AS 货主, COUNT(*) AS SKU数
+      FROM wms_products p
+      JOIN wms_cargo_owners o ON o.id = p.owner_id
+      GROUP BY o.owner_name
+      ORDER BY 货主
+    note: 「有多少个SKU」问的是商品主数据条数，用 wms_products；如果问的是「有库存的SKU」，才走 wms_inventory 并 DISTINCT product_id。
+
+  - q: 不良品库存有多少件
+    sql: |
+      SELECT SUM(available_quantity) AS 不良品库存件数
+      FROM wms_inventory
+      WHERE is_sellable = '0'
+    note: is_sellable 存的是字符串 '1'/'0'（不是数字），不良品是 '0'。默认「库存有多少件」用可用量 available_quantity；问「实物/在库」才用 stock_quantity。

@@ -1,0 +1,1 @@
+{"sql": "SELECT p.product_code AS k, SUM(s.shortage_quantity) AS v FROM wms_shortage_registration s JOIN wms_products p ON p.id=s.product_id GROUP BY p.product_code ORDER BY v DESC LIMIT 5", "columns": ["k", "v"], "rows": [["SIM-SKU-0129", 23.0], ["SIM-SKU-0131", 21.0], ["SIM-SKU-0025", 19.0], ["SIM-SKU-0120", 18.0], ["SIM-SKU-0147", 17.0]]}

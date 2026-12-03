@@ -1,0 +1,1 @@
+{"sql": "SELECT ROUND(AVG(total_quantity),2) AS v FROM wms_out_orders WHERE status='SHIPPED'", "columns": ["v"], "rows": [[11.31]]}

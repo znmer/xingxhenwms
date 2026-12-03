@@ -1,0 +1,1 @@
+{"sql": "SELECT carrier_code AS k, COUNT(*) AS v FROM wms_out_orders WHERE carrier_code IS NOT NULL GROUP BY carrier_code ORDER BY k", "columns": ["k", "v"], "rows": [["JD", 1485], ["SF", 1488], ["YTO", 1472], ["ZTO", 1555]]}

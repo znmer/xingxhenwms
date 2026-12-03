@@ -1,0 +1,124 @@
+# 自动生成：scripts/extract_schema.py
+# 用途：把字典 code 翻译成中文。运行时服务无 sys_* 权限，只能靠这份静态映射。
+dicts:
+  asn_item_status:
+    "INITIAL": "初始"
+    "RECEIVING": "收货中"
+    "RECEIVED": "收货完成"
+    "PUTAWAYED": "上架完成"
+    "CLOSED": "已关闭"
+    "CANCELED": "已作废"
+  asn_status:
+    "INITIAL": "初始"
+    "RECEIVING": "收货中"
+    "RECEIVED": "收货完成"
+    "PUTAWAYING": "上架中"
+    "CLOSED": "已关闭"
+    "PUTAWAYED": "上架完成"
+    "CANCELED": "已作废"
+    "SUBMITTED": "提交审核"
+    "APPROVED": "审核通过"
+    "REJECTED": "审核失败"
+  bpm_status:
+    "1": "待提交"
+    "2": "处理中"
+    "3": "已完成"
+    "4": "已作废"
+  depart_status:
+    "0": "不启用"
+    "1": "启用"
+  device_status_dict:
+    "-1": "未激活"
+    "0": "离线"
+    "1": "在线"
+    "2": "禁用"
+  dict_item_status:
+    "1": "启用"
+    "0": "不启用"
+  eoa_plan_status:
+    "0": "未开始"
+    "1": "进行中"
+    "2": "已完成"
+  msgSendStatus:
+    "0": "未发送"
+    "1": "发送成功"
+    "2": "发送失败"
+  out_order_item_status:
+    "CREATED": "已创建"
+    "ALLOCATED": "已分配"
+    "ALLOCATED_FAILED": "分配失败"
+    "PICKING": "拣选中"
+    "PICKED": "已拣选"
+    "PACKED": "已打包"
+    "PACKING": "打包中"
+    "SHIPPED": "已发货"
+  out_order_status:
+    "CREATED": "已创建"
+    "ALLOCATED": "已分配"
+    "ALLOCATED_FAILED": "分配失败"
+    "PICKING": "拣选中"
+    "PICKED": "已拣选"
+    "PACKED": "已打包"
+    "PACKING": "打包中"
+    "SHIPPED": "已发货"
+    "CANCELED": "已取消"
+    "SUBMITTED": "提交审核"
+    "APPROVED": "审核通过"
+    "REJECTED": "审核失败"
+  pack_out_order_status:
+    "PICKED": "已拣选"
+    "PACKING": "打包中"
+    "PACKED": "已打包"
+    "SHIPPED": "已发货"
+  quartz_status:
+    "0": "正常"
+    "-1": "停止"
+  send_status:
+    "0": "未发布"
+    "1": "已发布"
+    "2": "已撤销"
+  shipment_status:
+    "CREATED": "已创建"
+    "PACKED": "已打包"
+    "SHIPPED": "已发货"
+    "DELIVERED": "已签收"
+    "CANCELED": "已取消"
+  shipment_type:
+    "STANDARD": "标准"
+    "BULK": "大宗"
+  status:
+    "1": "正常"
+    "2": "冻结"
+  task_status:
+    "CREATED": "已创建"
+    "ASSIGNED": "已指派"
+    "EXECUTING": "执行中"
+    "COMPLETED": "已完成"
+    "CANCELED": "作废"
+  task_type:
+    "RECEIVING_TASK": "收货任务"
+    "PUTAWAY_TASK": "上架任务"
+    "PICKING_TASK": "分拣任务"
+    "PACKING_TASK": "打包任务"
+  tenant_status:
+    "1": "正常"
+    "0": "冻结"
+  user_status:
+    "1": "正常"
+    "2": "冻结"
+  valid_status:
+    "0": "无效"
+    "1": "有效"
+  wave_status:
+    "CREATED": "已创建"
+    "PICKING": "拣货中"
+    "PICKED": "拣货完成"
+    "PACKING": "包装中"
+    "PACKED": "已打包"
+    "SHIPPED": "已发货"
+    "COMPLETED": "已完成"
+    "CANCELED": "已取消"
+  wms_status:
+    "CREATED": "创建"
+    "ACTIVE": "启用"
+    "INACTIVE": "禁用"

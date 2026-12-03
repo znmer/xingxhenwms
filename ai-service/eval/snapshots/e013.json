@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(*) AS v FROM wms_products WHERE is_expiry_controlled = '1'", "columns": ["v"], "rows": [[48]]}

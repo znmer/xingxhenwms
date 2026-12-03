@@ -1,0 +1,1 @@
+{"sql": "SELECT z.zone_code AS k, COUNT(l.id) AS v FROM wms_storage_zones z LEFT JOIN wms_storage_locations l ON l.zone_id = z.id GROUP BY z.zone_code ORDER BY k", "columns": ["k", "v"], "rows": [["A2-A", 3], ["A2-B", 0], ["SIM101", 20], ["SIM102", 20], ["SIM201", 20], ["SIM202", 20], ["Z1-A", 3], ["Z1-B", 0], ["Z1-C", 1], ["Z2-A", 0]]}

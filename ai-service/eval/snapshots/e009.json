@@ -1,0 +1,1 @@
+{"sql": "SELECT MAX(stock_quantity) AS v FROM wms_inventory", "columns": ["v"], "rows": [[391]]}

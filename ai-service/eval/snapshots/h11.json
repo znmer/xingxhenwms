@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(*) AS v FROM wms_shortage_registration WHERE status = '待处理'", "columns": ["v"], "rows": [[52]]}

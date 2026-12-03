@@ -1,0 +1,1 @@
+{"sql": "SELECT SUM(available_quantity) AS v FROM wms_inventory WHERE is_sellable = '0'", "columns": ["v"], "rows": [[5142.0]]}

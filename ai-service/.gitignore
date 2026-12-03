@@ -1,0 +1,18 @@
+# 本地凭据：只提交 .env.example，.env 里有模型 Key
+.env
+.env.local
+
+# 运行产物：向量库、trace 库都能重建，不入库
+data/
+*.sqlite3
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 评测报告只留一份最终结果作为证据，其余留在本地
+eval/reports/*
+!eval/reports/20261202-1338-final-1202.json
+!eval/reports/20261202-1338-final-1202.md

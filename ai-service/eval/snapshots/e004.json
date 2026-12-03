@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(DISTINCT warehouse_id) AS v FROM wms_inventory", "columns": ["v"], "rows": [[4]]}

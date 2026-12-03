@@ -1,0 +1,1 @@
+{"sql": "SELECT o.owner_name AS k, SUM(i.available_quantity) AS v FROM wms_inventory i JOIN wms_cargo_owners o ON o.id=i.owner_id GROUP BY o.owner_name ORDER BY k", "columns": ["k", "v"], "rows": [["SIM优选贸易", 30499.0], ["SIM华东供应链", 34708.0], ["SIM跨境直邮", 33170.0], ["北京传智教育", 35.0], ["千途通物流", 352.0], ["江西兰宝贸易有限公司", 440.0]]}

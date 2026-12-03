@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(DISTINCT location_code) AS v FROM wms_inventory WHERE stock_quantity > 0", "columns": ["v"], "rows": [[87]]}

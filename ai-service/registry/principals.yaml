@@ -1,0 +1,26 @@
+# 演示身份（生产环境应接 SSO，并用「用户-货主/仓库」关系表解析范围）
+#
+# 为什么要单独做这层：现有 WMS 的 37 个接口 0 个权限注解，用户表里也没有「用户属于哪个货主」的字段，
+# 所以 AI 服务这边先用一个显式身份配置把范围说清楚。等接了 SSO，只需把 resolve() 换成查关系表。
+
+principals:
+  admin:
+    name: 系统管理员
+    role: admin
+    owner_ids: []
+    warehouse_ids: []
+    note: 不限范围，用于演示全量数据
+
+  owner_qiantu:
+    name: 千途通货主运营
+    role: owner_ops
+    owner_ids: ["1917153539228524545"]
+    warehouse_ids: []
+    note: 只能看千途通物流这一个货主的数据
+
+  wh_zhongyuan01:
+    name: 中原01号仓主管
+    role: warehouse_ops
+    owner_ids: []
+    warehouse_ids: ["1910288755375820801"]
+    note: 只能看中原01号仓库的数据，货主不限

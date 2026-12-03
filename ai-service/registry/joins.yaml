@@ -1,0 +1,101 @@
+# 语义层 · 关联关系图
+#
+# 为什么要手写：全库只有 5 个外键（还都在 Jeecg 系统表上），MySQL 元数据里拿不到业务表之间的关系。
+# 这份图同时被三处使用：
+#   1. 检索：选中某表后自动把桥表带进 prompt，否则模型只能猜 owner_id 在哪
+#   2. 生成：把可用的 join 条件显式列给模型，减少错连
+#   3. 校验：AST 校验阶段检查每条 JOIN 是否在图中（不在就拦，防止笛卡尔积）
+#
+# card: many_to_one 表示 a 表多行对 b 表一行（写 a 侧字段 = b 侧 id）
+# weak: true 表示字符型字段关联（编码对编码），不是 id 对 id，容易出错，prompt 里会单独提示
+
+joins:
+  # ---------- 主数据 ----------
+  - {a: wms_products, a_col: owner_id, b: wms_cargo_owners, b_col: id, card: many_to_one}
+  - {a: wms_products, a_col: category_id, b: wms_product_categories, b_col: id, card: many_to_one}
+  - {a: wms_product_images, a_col: product_id, b: wms_products, b_col: id, card: many_to_one}
+  - {a: wms_products_batchnum, a_col: owner_id, b: wms_cargo_owners, b_col: id, card: many_to_one}
+  - {a: wms_storage_zones, a_col: warehouse_id, b: wms_warehouses, b_col: id, card: many_to_one}
+  - {a: wms_storage_locations, a_col: zone_id, b: wms_storage_zones, b_col: id, card: many_to_one}
+  - {a: wms_storage_locations, a_col: warehouse_id, b: wms_warehouses, b_col: id, card: many_to_one}
+
+  # ---------- 库存 ----------
+  - {a: wms_inventory, a_col: product_id, b: wms_products, b_col: id, card: many_to_one}
+  - {a: wms_inventory, a_col: owner_id, b: wms_cargo_owners, b_col: id, card: many_to_one}
+  - {a: wms_inventory, a_col: warehouse_id, b: wms_warehouses, b_col: id, card: many_to_one}
+  - {a: wms_inventory, a_col: location_code, b: wms_storage_locations, b_col: location_code, card: many_to_one, weak: true,
+     note: 用储位编码字符串关联，不是储位 id}
+  - {a: wms_inventory_trans, a_col: product_id, b: wms_products, b_col: id, card: many_to_one}
+  - {a: wms_inventory_trans, a_col: location_code, b: wms_storage_locations, b_col: location_code, card: many_to_one, weak: true}
+  - {a: wms_inventory_trans, a_col: reference_number, b: wms_out_orders, b_col: order_no, card: many_to_one, weak: true,
+     note: 多态关联，也可能对应入库单号，需按 transaction_type 判断方向}
+  - {a: wms_inventory_trans, a_col: reference_number, b: wms_stock_in_orders, b_col: order_number, card: many_to_one, weak: true,
+     note: 多态关联，也可能对应出库单号}
+
+  # ---------- 入库 ----------
+  - {a: wms_stock_in_orders, a_col: owner_id, b: wms_cargo_owners, b_col: id, card: many_to_one}
+  - {a: wms_stock_in_orders, a_col: warehouse_id, b: wms_warehouses, b_col: id, card: many_to_one}
+  - {a: wms_stock_in_order_items, a_col: order_id, b: wms_stock_in_orders, b_col: id, card: many_to_one}
+  - {a: wms_stock_in_order_items, a_col: product_id, b: wms_products, b_col: id, card: many_to_one}
+
+  # ---------- 作业任务 ----------
+  - {a: wms_tasks, a_col: product_id, b: wms_products, b_col: id, card: many_to_one}
+  - {a: wms_tasks, a_col: stock_in_order_id, b: wms_stock_in_orders, b_col: id, card: many_to_one}
+  - {a: wms_tasks, a_col: stock_in_order_item_id, b: wms_stock_in_order_items, b_col: id, card: many_to_one}
+  - {a: wms_tasks, a_col: out_order_id, b: wms_out_orders, b_col: id, card: many_to_one}
+  - {a: wms_tasks, a_col: wave_order_id, b: wms_wave_master, b_col: id, card: many_to_one,
+     note: 字段名叫 wave_order_id，实际指向波次主表 id}
+  - {a: wms_tasks, a_col: wave_sku_summary_id, b: wms_wave_sku_summary, b_col: id, card: many_to_one}
+  - {a: wms_tasks, a_col: source_location_code, b: wms_storage_locations, b_col: location_code, card: many_to_one, weak: true}
+  - {a: wms_tasks, a_col: target_location_code, b: wms_storage_locations, b_col: location_code, card: many_to_one, weak: true}
+  - {a: wms_tasks, a_col: source_warehouse_id, b: wms_warehouses, b_col: id, card: many_to_one}
+  - {a: wms_tasks, a_col: target_warehouse_id, b: wms_warehouses, b_col: id, card: many_to_one}
+  - {a: wms_tasks_records, a_col: task_id, b: wms_tasks, b_col: id, card: many_to_one}
+  - {a: wms_tasks_records, a_col: product_id, b: wms_products, b_col: id, card: many_to_one}
+  - {a: wms_tasks_records, a_col: out_order_id, b: wms_out_orders, b_col: id, card: many_to_one}
+  - {a: wms_tasks_records, a_col: stock_in_order_id, b: wms_stock_in_orders, b_col: id, card: many_to_one}
+  - {a: wms_tasks_records, a_col: wave_order_id, b: wms_wave_master, b_col: id, card: many_to_one}
+
+  # ---------- 出库 ----------
+  - {a: wms_out_orders, a_col: owner_id, b: wms_cargo_owners, b_col: id, card: many_to_one}
+  - {a: wms_out_orders, a_col: warehouse_id, b: wms_warehouses, b_col: id, card: many_to_one}
+  - {a: wms_out_orders, a_col: wave_id, b: wms_wave_master, b_col: id, card: many_to_one}
+  - {a: wms_out_orders, a_col: carrier_code, b: wms_carrier, b_col: carrier_code, card: many_to_one, weak: true,
+     note: 出库单存承运商编码，不是承运商 id}
+  - {a: wms_out_orders_items, a_col: order_id, b: wms_out_orders, b_col: id, card: many_to_one}
+  - {a: wms_out_orders_items, a_col: sku_id, b: wms_products, b_col: id, card: many_to_one,
+     note: 出库侧叫 sku_id，入库侧叫 product_id，都指向 wms_products.id}
+  - {a: wms_out_orders_allocation, a_col: order_id, b: wms_out_orders, b_col: id, card: many_to_one}
+  - {a: wms_out_orders_allocation, a_col: order_item_id, b: wms_out_orders_items, b_col: id, card: many_to_one}
+  - {a: wms_out_orders_allocation, a_col: sku_id, b: wms_products, b_col: id, card: many_to_one}
+  - {a: wms_out_orders_allocation, a_col: inventory_id, b: wms_inventory, b_col: id, card: many_to_one}
+  - {a: wms_out_orders_allocation, a_col: location_code, b: wms_storage_locations, b_col: location_code, card: many_to_one, weak: true}
+
+  # ---------- 波次 ----------
+  - {a: wms_wave_master, a_col: warehouse_id, b: wms_warehouses, b_col: id, card: many_to_one}
+  - {a: wms_wave_master, a_col: zone_id, b: wms_storage_zones, b_col: id, card: many_to_one}
+  - {a: wms_wave_master, a_col: wave_rule_id, b: wms_wave_strategy, b_col: id, card: many_to_one}
+  - {a: wms_wave_sku_summary, a_col: wave_id, b: wms_wave_master, b_col: id, card: many_to_one}
+  - {a: wms_wave_sku_summary, a_col: sku_id, b: wms_products, b_col: id, card: many_to_one}
+  - {a: wms_wave_sku_summary, a_col: owner_id, b: wms_cargo_owners, b_col: id, card: many_to_one}
+  - {a: wms_wave_sku_summary, a_col: location_code, b: wms_storage_locations, b_col: location_code, card: many_to_one, weak: true}
+  - {a: wms_shortage_registration, a_col: wave_id, b: wms_wave_master, b_col: id, card: many_to_one}
+  - {a: wms_shortage_registration, a_col: wave_sku_summary_id, b: wms_wave_sku_summary, b_col: id, card: many_to_one}
+  - {a: wms_shortage_registration, a_col: task_id, b: wms_tasks, b_col: id, card: many_to_one}
+  - {a: wms_shortage_registration, a_col: product_id, b: wms_products, b_col: id, card: many_to_one}
+
+  # ---------- 发货 ----------
+  - {a: wms_shipment, a_col: order_id, b: wms_out_orders, b_col: id, card: many_to_one}
+  - {a: wms_shipment, a_col: wave_id, b: wms_wave_master, b_col: id, card: many_to_one}
+  - {a: wms_shipment, a_col: carrier_id, b: wms_carrier, b_col: id, card: many_to_one}
+  - {a: wms_shipment_detail, a_col: shipment_id, b: wms_shipment, b_col: id, card: many_to_one}
+  - {a: wms_shipment_detail, a_col: order_id, b: wms_out_orders, b_col: id, card: many_to_one}
+  - {a: wms_shipment_detail, a_col: order_item_id, b: wms_out_orders_items, b_col: id, card: many_to_one}
+  - {a: wms_shipment_detail, a_col: sku_id, b: wms_products, b_col: id, card: many_to_one}
+
+  # ---------- IoT ----------
+  - {a: wms_iot_alert_log, a_col: rule_id, b: wms_iot_alert_rule, b_col: id, card: many_to_one}
+  - {a: wms_iot_device, a_col: product_code, b: wms_iot_product, b_col: product_code, card: many_to_one, weak: true}
+  - {a: wms_iot_product_model, a_col: product_code, b: wms_iot_product, b_col: product_code, card: many_to_one, weak: true}
+  - {a: wms_iot_monitor_config, a_col: device_code, b: wms_iot_device, b_col: device_code, card: many_to_one, weak: true}
+  - {a: wms_iot_alert_rule, a_col: device_code, b: wms_iot_device, b_col: device_code, card: many_to_one, weak: true}

@@ -1,0 +1,1 @@
+{"sql": "SELECT o.order_number AS k, SUM(i.defective_quantity) AS v FROM wms_stock_in_order_items i JOIN wms_stock_in_orders o ON o.id = i.order_id GROUP BY o.order_number ORDER BY v DESC LIMIT 3", "columns": ["k", "v"], "rows": [["ASN202509050002", 50.0], ["ASN202509090002", 40.0], ["ASN202509080003", 30.0]]}

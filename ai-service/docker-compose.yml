@@ -1,0 +1,25 @@
+# 可选依赖：pgvector。默认后端是本地 SQLite，不需要这个容器。
+# 用法：cd ai-service && docker compose up -d && python -m app.rag.indexer
+services:
+  pgvector:
+    image: pgvector/pgvector:pg16
+    container_name: wms-ai-pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ai_kb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-postgres}
+      TZ: Asia/Shanghai
+    ports:
+      # 宿主机 5433，避开本机可能已有的 5432，与 .env.example 的 PG_DSN 一致
+      - "5433:5432"
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ai_kb"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgvector-data:

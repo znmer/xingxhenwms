@@ -1,0 +1,1 @@
+{"sql": "SELECT w.warehouse_name AS k, SUM(i.available_quantity) AS v FROM wms_inventory i JOIN wms_warehouses w ON w.id = i.warehouse_id WHERE i.is_sellable = '0' GROUP BY w.warehouse_name ORDER BY k", "columns": ["k", "v"], "rows": [["SIM华东仓", 2222.0], ["SIM华北仓", 2856.0], ["中原01号仓库", 54.0], ["中原02号仓库", 10.0]]}

@@ -1,0 +1,1 @@
+{"sql": "SELECT DISTINCT o.owner_name AS k FROM wms_inventory i JOIN wms_cargo_owners o ON o.id=i.owner_id ORDER BY k", "columns": ["k"], "rows": [["SIM优选贸易"], ["SIM华东供应链"], ["SIM跨境直邮"], ["北京传智教育"], ["千途通物流"], ["江西兰宝贸易有限公司"]]}

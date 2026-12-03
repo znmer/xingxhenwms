@@ -1,0 +1,1 @@
+{"sql": "SELECT ROUND(AVG(t.q), 2) AS v FROM (SELECT product_id, SUM(available_quantity) q FROM wms_inventory GROUP BY product_id) t", "columns": ["v"], "rows": [[406.57]]}

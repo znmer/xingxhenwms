@@ -1,0 +1,171 @@
+# 语义层 · 业务口径（指标定义）
+#
+# 这张表解决的是「同一个词，不同人算法不一样」的问题。
+# 指标口径同时用在三处：生成 SQL 时作为强制约束、回答时作为口径说明、评测时作为判定依据。
+# 口径写错比 SQL 写错更难发现 —— 所以这里每条都写了「怎么算」和「为什么这么算」。
+
+version: 1
+metrics:
+  - name: 可用库存
+    aliases: [可用量, 可用库存量, 能用的库存]
+    tables: [wms_inventory]
+    expr: "SUM(available_quantity)"
+    unit: 件
+    note: 已扣除被出库单占用的部分，是最能代表「还能卖多少」的口径。问「库存有多少」默认用这个。
+
+  - name: 在库库存
+    aliases: [在库量, 总库存, 实物库存, 库存总量]
+    tables: [wms_inventory]
+    expr: "SUM(stock_quantity)"
+    unit: 件
+    note: 实物在库总量，包含已被占用但还没拣走的量。
+
+  - name: 可售库存
+    aliases: [可售量, 良品库存]
+    tables: [wms_inventory]
+    expr: "SUM(CASE WHEN is_sellable = '1' THEN available_quantity ELSE 0 END)"
+    unit: 件
+    note: 剔除了不良品。is_sellable 存的是字符串 '1'/'0'，不是数字。
+
+  - name: 临期库存
+    aliases: [临期, 临期批次, 效期预警]
+    tables: [wms_inventory]
+    expr: "SUM(CASE WHEN expiry_date IS NOT NULL AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL {days} DAY) THEN available_quantity ELSE 0 END)"
+    unit: 件
+    params: {days: 30}
+    note: 默认 30 天窗口，问句里说了「7 天内」就换成 7。expiry_date 为空表示该批次不管效期，不能算临期。
+
+  - name: 出库件数
+    aliases: [发货件数, 出库量, 发货量, 出库件数排名, 出库最多的SKU]
+    tables: [wms_out_orders, wms_out_orders_items]
+    expr: "SUM(total_quantity)"
+    unit: 件
+    note: 要按「实际发货」统计时加 status = 'SHIPPED' 或按 actual_ship_time 过滤，否则统计的是下单量。按 SKU 拆分时用 wms_out_orders_items.picked_quantity，不要用 wms_shipment_detail（包裹级明细，与订单明细不是一一对应，会算歪）。
+
+  - name: 出库单量
+    aliases: [发货单量, 订单数, 单量]
+    tables: [wms_out_orders]
+    expr: "COUNT(*)"
+    unit: 单
+    note: 一张出库单算一单，拆包裹不影响单量。
+
+  - name: 发货及时率
+    aliases: [准时发货率, 发货准时率, 履约及时率]
+    tables: [wms_out_orders]
+    expr: "SUM(CASE WHEN actual_ship_time IS NOT NULL AND expected_ship_time IS NOT NULL AND actual_ship_time <= expected_ship_time THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)"
+    unit: 比例
+    note: 分母只算已发货的单；未发货的单不算超时，要单独用「超时未发」问。
+
+  - name: 超时未发货单量
+    aliases: [超时未发, 逾期未发, 待发货超时]
+    tables: [wms_out_orders]
+    expr: "SUM(CASE WHEN actual_ship_time IS NULL AND expected_ship_time < NOW() AND status <> 'CANCELED' THEN 1 ELSE 0 END)"
+    unit: 单
+    note: 和「发货及时率」互补：一个看已发单的准时情况，一个看卡住没发的。**必须排除 CANCELED**，否则作废单会被算成超时。
+
+  - name: 收货及时率
+    aliases: [到货准时率, 入库及时率]
+    tables: [wms_stock_in_orders]
+    expr: "SUM(CASE WHEN s.total_received_quantity >= s.total_expected_quantity AND s.status IN ('RECEIVED','PUTAWAYING','PUTAWAYED','CLOSED') THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)"
+    unit: 比例
+    note: 入库单表没有「实际收货时间」字段，只能用状态推进到 RECEIVED 及以上来近似。这是数据模型限制，回答里要说明。
+
+  - name: 库存周转天数
+    aliases: [周转天数, 周转率, 库存周转]
+    tables: [wms_inventory, wms_inventory_trans]
+    expr: "AVG(available_quantity) / NULLIF(SUM(CASE WHEN change_quantity < 0 THEN -change_quantity ELSE 0 END) / {days}, 0)"
+    unit: 天
+    params: {days: 30}
+    note: 近似算法：当前平均库存 ÷ 近 N 天日均出库量。严格口径需要历史库存快照，本系统没有快照表，回答时必须说明是近似值。
+
+  - name: 短收单量
+    aliases: [短收, 收货差异, 少收]
+    tables: [wms_stock_in_order_items]
+    expr: "SUM(CASE WHEN received_quantity < expected_quantity THEN 1 ELSE 0 END)"
+    unit: 行
+    note: 行级判定；单级去重需 COUNT(DISTINCT order_id)。
+
+  - name: 缺货件数
+    aliases: [短拣件数, 缺货量]
+    tables: [wms_shortage_registration]
+    expr: "SUM(shortage_quantity)"
+    unit: 件
+    note: 拣货时发现库存不足才会登记，不代表最终缺货（可能补货后补发）。
+
+  - name: 拣货完成率
+    aliases: [拣货进度, 任务完成率]
+    tables: [wms_tasks]
+    expr: "SUM(completed_quantity) / NULLIF(SUM(quantity), 0)"
+    unit: 比例
+    note: 只对 task_type 含 PICKING 的任务有意义。
+
+  - name: 库容利用率
+    aliases: [储位利用率, 库位使用率]
+    tables: [wms_storage_locations, wms_inventory]
+    expr: "COUNT(DISTINCT i.location_code) / NULLIF(COUNT(DISTINCT l.location_code), 0)"
+    unit: 比例
+    note: 用「有库存的储位数 ÷ 可售储位总数」近似，不是按体积算。
+
+  - name: 波次平均单量
+    aliases: [平均每波订单数, 波次规模]
+    tables: [wms_wave_master]
+    expr: "AVG(total_orders)"
+    unit: 单
+    note: 波次规模直接影响拣货行走距离，是组波策略调优的核心指标。
+
+  - name: 波次策略命中率
+    aliases: [策略命中率]
+    tables: [wms_wave_master]
+    expr: "SUM(CASE WHEN wave_rule_id IS NOT NULL THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)"
+    unit: 比例
+    note: 未命中策略的波次走默认规则（200 单硬上限），命中率低说明策略阈值设得不对。
+
+  - name: 库龄库存
+    aliases: [库龄, 库龄件数, 老库存]
+    tables: [wms_inventory]
+    expr: "SUM(CASE WHEN stock_in_time IS NOT NULL AND stock_in_time < DATE_SUB(CURDATE(), INTERVAL {days} DAY) THEN stock_quantity ELSE 0 END)"
+    unit: 件
+    params: {days: 60}
+    note: 库龄按**实物在库量 stock_quantity** 算，不用可用量 —— 可用量受占用影响，和「放了多久」不是一回事。
+
+  - name: 破损率
+    aliases: [破损占比, 破损件数占比, 残损率]
+    tables: [wms_stock_in_order_items]
+    expr: "SUM(defective_quantity) / NULLIF(SUM(received_quantity), 0)"
+    unit: 比例
+    note: 破损件数取明细的 defective_quantity，分母是实收件数 received_quantity，不是应收。
+
+  - name: 上架完成率
+    aliases: [上架率, 收货上架完成率]
+    tables: [wms_stock_in_orders]
+    expr: "SUM(total_shelved_quantity) / NULLIF(SUM(total_received_quantity), 0)"
+    unit: 比例
+    note: 用入库单头的汇总字段算，不要用作业任务表的完成件数 —— 任务里还混着拣货等其他类型。
+
+  - name: 分配失败单量
+    aliases: [分配失败, 分配失败单数, 分不出去的单]
+    tables: [wms_out_orders]
+    expr: "SUM(CASE WHEN status = 'ALLOCATED_FAILED' THEN 1 ELSE 0 END)"
+    unit: 单
+    note: 按**单头**状态统计。用明细表 wms_out_orders_items 数行会把一单多行重复计数。
+
+  - name: 平均每单件数
+    aliases: [单均件数, 每单平均件数, 平均单量, 平均每单出库件数, 每单出库件数]
+    tables: [wms_out_orders]
+    expr: "AVG(total_quantity)"
+    unit: 件
+    note: 只统计已发货的单（status = 'SHIPPED'），草稿和取消单会把均值拉低 —— 这一点必须遵守。
+
+  - name: 作业任务数
+    aliases: [任务数, 作业量, 任务量]
+    tables: [wms_tasks]
+    expr: "COUNT(*)"
+    unit: 个
+    note: 任务归属仓用 target_warehouse_id（任务实际发生的仓），source_warehouse_id 只对移库/补货这类跨仓任务有意义。
+
+  - name: 拣货完成件数
+    aliases: [拣货完成量, 拣货件数, 已完成拣货件数, 拣货完成件数排名]
+    tables: [wms_tasks]
+    expr: "SUM(completed_quantity)"
+    unit: 件
+    note: 取 wms_tasks.completed_quantity，并且必须加 task_type = 'PICKING_TASK' —— 任务表里混着收货、上架任务，不过滤会把其它环节的件数算进来。不要用 wms_wave_sku_summary.picked_quantity（只覆盖已组波）或 wms_out_orders_items.picked_quantity（那是订单明细，不是作业结果）。

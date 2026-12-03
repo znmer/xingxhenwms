@@ -1,0 +1,1 @@
+{"sql": "SELECT carrier_code AS k, COUNT(*) AS v FROM wms_out_orders WHERE status = 'SHIPPED' AND carrier_code IS NOT NULL AND carrier_code <> '' GROUP BY carrier_code ORDER BY k", "columns": ["k", "v"], "rows": [["JD", 1063], ["SF", 1034], ["YTO", 1051], ["ZTO", 1112]]}

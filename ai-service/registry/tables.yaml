@@ -1,0 +1,804 @@
+# 语义层 · 表定义
+#
+# 为什么需要这个文件（而不是只靠 information_schema）：
+#   实测 32 张表里 28 张没有表注释、全库只有 5 个外键。
+#   列注释很全（609 列里仅 60 列缺，且都是 id/tenant_id），所以「列是什么」能自动抽，
+#   但「这张表是一行什么」「表的粒度是什么」「货主和仓库怎么落到这张表上」必须人工写。
+#
+# scope 是权限注入的依据，不是文档：
+#   direct      —— 本表直接有该字段
+#   direct_or   —— 本表有多个等价字段（如任务的来源仓/目标仓），任一命中即可
+#   exists      —— 本表没有该字段，需经桥表判定；注入时用 EXISTS 子查询而不是 JOIN
+#                  （JOIN 会在 1:N 关系上放大行数，把聚合结果算错）
+#   self        —— 主数据表，自身 id 即主体
+#   global      —— 全公开配置，不需要范围过滤
+#   deny        —— 无法判定归属，默认拒绝查询
+
+version: 1
+tables:
+  # ============================ 库存 ============================
+  - name: wms_inventory
+    cn: 库存
+    domain: inventory
+    desc: 每个商品在每个储位、每个批次、每个容器上的库存余量，四维相同才合并成一行
+    grain: 一行 = 一个商品 × 一个储位 × 一个批次 × 一个容器的当前库存
+    pk: id
+    time: stock_in_time
+    scope:
+      warehouse: {kind: direct, column: warehouse_id}
+      owner: {kind: direct, column: owner_id}
+    columns_note:
+      stock_quantity: 在库总量，含已分配
+      allocated_quantity: 已被出库单占用但还没拣走的量
+      available_quantity: 可继续分配的量，恒等于 stock_quantity - allocated_quantity
+      is_sellable: 存的是字符串 '1'/'0'，不是数字，过滤要写 = '1'
+      batch_number: 批次号，可能为 NULL 也可能为空字符串 ''；判空要写 IS NOT NULL AND <> ''，只判 NULL 会把空串批次算进去
+      expiry_date: 效期，为空表示该批次不管理效期
+      location_code: 储位编码字符串，关联 wms_storage_locations.location_code（不是 id）
+      container_code: 容器/托盘号，可为空
+    metrics:
+      - {name: 在库量, expr: "SUM(stock_quantity)", unit: 件}
+      - {name: 可用量, expr: "SUM(available_quantity)", unit: 件}
+      - {name: 已分配量, expr: "SUM(allocated_quantity)", unit: 件}
+      - {name: 库存行数, expr: "COUNT(*)", unit: 行}
+      - {name: SKU数, expr: "COUNT(DISTINCT product_id)", unit: 个}
+    guards:
+      - 问「库存」默认指可用量，要在回答里说明口径；问「总库存/在库」才用 stock_quantity
+      - 可售库存必须加 is_sellable = '1'，否则会把不良品算进去
+      - 临期定义为 expiry_date 在 N 天内且不为空，默认 N=30
+    aliases: [库存, 库存余量, 在库, 现货, 可用库存, 库存明细, 库存分布]
+    sample_q:
+      - 现在库存一共有多少件
+      - 哪些 SKU 的可用库存低于 10 件
+      - 华东仓临期 30 天内的批次有多少
+
+  - name: wms_inventory_trans
+    cn: 库存流水
+    domain: inventory
+    desc: 每一次库存变动的流水账，收货、上架、拣货扣减、移库各记一条，用于对账和追溯
+    grain: 一行 = 一次库存变动
+    guards:
+      - 流水记录的是**库存变动**，不等于「发货」。统计出库单量/出库件数请用 wms_out_orders，用流水会算成库存动次数
+      - transaction_type 的实际分布以 PICKING 为主（拣货扣减），OUTBOUND 只占极少部分，不要用 transaction_type='OUTBOUND' 代替出库
+      - 本表没有 owner_id / warehouse_id，必须经桥表判定归属
+      - 与单据对账时 reference_number 对应 wms_stock_in_orders.order_number 或 wms_out_orders.order_no
+    pk: id
+    time: transaction_time
+    scope:
+      warehouse:
+        kind: exists
+        table: wms_storage_locations
+        on_sql: "ps.location_code = {alias}.location_code"
+        column: warehouse_id
+      owner:
+        kind: exists
+        table: wms_products
+        on_sql: "ps.id = {alias}.product_id"
+        column: owner_id
+    columns_note:
+      change_quantity: 正数表示入库增加，负数表示出库扣减
+      transaction_type: 字符串枚举，取值 RECEIVING / PUTAWAY / PICKING / OUTBOUND，不是字典 code
+      reference_number: 关联的业务单号（入库单号或出库单号），是字符串不是外键
+    metrics:
+      - {name: 净变动量, expr: "SUM(change_quantity)", unit: 件}
+      - {name: 入库量, expr: "SUM(CASE WHEN change_quantity > 0 THEN change_quantity ELSE 0 END)", unit: 件}
+      - {name: 出库量, expr: "SUM(CASE WHEN change_quantity < 0 THEN -change_quantity ELSE 0 END)", unit: 件}
+    aliases: [库存流水, 出入库流水, 库存变动, 库存台账, 流水]
+    sample_q:
+      - 昨天出库了多少件
+      - 某个出库单号的库存流水明细
+
+  # ============================ 入库 ============================
+  - name: wms_stock_in_orders
+    cn: 入库单
+    domain: inorder
+    desc: 入库单主表，一张单对应一次到货通知，含收货、上架的整体进度
+    grain: 一行 = 一张入库单
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: direct, column: warehouse_id}
+      owner: {kind: direct, column: owner_id}
+    columns_note:
+      order_number: 入库单号（注意不是 order_no）
+      status: asn_status 字典 code，如 INITIAL / RECEIVING / RECEIVED / PUTAWAYED / CLOSED / CANCELED
+      total_expected_quantity: 单头汇总的应收数量
+      total_received_quantity: 单头汇总的已收数量
+      total_shelved_quantity: 单头汇总的已上架数量
+      total_defective_quantity: 单头汇总的破损数量
+      expected_arrival_time: 预计到货时间
+    metrics:
+      - {name: 入库单量, expr: "COUNT(*)", unit: 单}
+      - {name: 应收件数, expr: "SUM(total_expected_quantity)", unit: 件}
+      - {name: 实收件数, expr: "SUM(total_received_quantity)", unit: 件}
+      - {name: 上架件数, expr: "SUM(total_shelved_quantity)", unit: 件}
+    guards:
+      - 单头的 total_* 字段是冗余汇总，明细以 wms_stock_in_order_items 为准
+      - 收货及时率 = 实际收货时间 <= expected_arrival_time 的单数占比，实际时间需取 wms_tasks_records.operation_time
+    aliases: [入库单, 入库, 收货单, ASN, 到货通知]
+    sample_q:
+      - 本周有几张入库单还没上架完
+      - 各货主的入库单到货准时率
+
+  - name: wms_stock_in_order_items
+    cn: 入库单明细
+    domain: inorder
+    desc: 入库单的商品明细行，记录每个商品的应收、实收、上架、破损数量
+    grain: 一行 = 一张入库单里的一个商品
+    pk: id
+    time: create_time
+    scope:
+      warehouse:
+        kind: exists
+        table: wms_stock_in_orders
+        on_sql: "ps.id = {alias}.order_id"
+        column: warehouse_id
+      owner:
+        kind: exists
+        table: wms_stock_in_orders
+        on_sql: "ps.id = {alias}.order_id"
+        column: owner_id
+    columns_note:
+      order_id: 关联 wms_stock_in_orders.id
+      product_id: 商品 id（本表用 product_id，出库明细用 sku_id，两套命名）
+      status: asn_item_status 字典 code
+    metrics:
+      - {name: 应收件数, expr: "SUM(expected_quantity)", unit: 件}
+      - {name: 实收件数, expr: "SUM(received_quantity)", unit: 件}
+      - {name: 破损件数, expr: "SUM(defective_quantity)", unit: 件}
+    guards:
+      - 差量 = expected_quantity - received_quantity，正数表示短收，负数表示超收（超收会被业务拦截）
+    aliases: [入库明细, 收货明细, 入库商品明细]
+    sample_q:
+      - 哪些入库单存在短收
+      - 破损最多的商品
+
+  - name: wms_tasks
+    cn: 作业任务
+    domain: wmstask
+    desc: 仓内通用作业任务，收货、上架、拣货、移库都用这张表，靠 task_type 区分
+    grain: 一行 = 一个作业任务
+    pk: id
+    time: operation_time
+    scope:
+      warehouse: {kind: direct_or, columns: [target_warehouse_id, source_warehouse_id]}
+      owner:
+        kind: exists
+        table: wms_products
+        on_sql: "ps.id = {alias}.product_id"
+        column: owner_id
+    columns_note:
+      task_number: 任务号，拣货任务的顺序即拣货路径顺序
+      task_type: RECEIVING_TASK / PUTAWAY_TASK / PICKING_TASK / 移库类型
+      task_status: task_status 字典 code
+      quantity: 应作业数量
+      completed_quantity: 已完成数量
+      operator: 作业人（字符串，不是用户 id）
+      source_location_code: 来源储位编码
+      target_location_code: 目标储位编码
+      wave_order_id: 关联波次 id（命名容易误解，实际是波次主表 id）
+      out_order_id: 关联出库单 id
+      stock_in_order_id: 关联入库单 id
+    metrics:
+      - {name: 任务数, expr: "COUNT(*)", unit: 个}
+      - {name: 应作业量, expr: "SUM(quantity)", unit: 件}
+      - {name: 已完成量, expr: "SUM(completed_quantity)", unit: 件}
+      - {name: 完成率, expr: "SUM(completed_quantity) / NULLIF(SUM(quantity), 0)", unit: 比例}
+    guards:
+      - 本表同时有 source_warehouse_id 和 target_warehouse_id，按仓库过滤要用任一命中
+      - 时效 = completed_at - operation_time
+    aliases: [任务, 作业任务, 仓内任务, 拣货任务, 上架任务, 收货任务, 作业量]
+    sample_q:
+      - 今天各类型的任务完成情况
+      - 哪个作业员完成的拣货任务最多
+
+  - name: wms_tasks_records
+    cn: 作业记录
+    domain: wmstask
+    desc: 作业任务的执行流水，一个任务可能被拆成多次执行记录
+    grain: 一行 = 一次作业执行
+    pk: id
+    time: operation_time
+    scope:
+      warehouse: {kind: direct_or, columns: [target_warehouse_id, source_warehouse_id]}
+      owner:
+        kind: exists
+        table: wms_products
+        on_sql: "ps.id = {alias}.product_id"
+        column: owner_id
+    columns_note:
+      exec_quantity: 本次执行数量
+      inventory_attribute: 库存属性标记
+    aliases: [作业记录, 操作记录, 执行记录]
+    sample_q:
+      - 今天收货环节实际执行了多少件
+
+  # ============================ 出库 ============================
+  - name: wms_out_orders
+    cn: 出库单
+    domain: outorder
+    desc: 出库单主表，从创建到发货的全流程状态都在这里
+    grain: 一行 = 一张出库单
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: direct, column: warehouse_id}
+      owner: {kind: direct, column: owner_id}
+    columns_note:
+      order_no: 出库单号
+      order_type: NORMAL / SALE / URGENT / RETURN
+      order_source: OMS / MANUAL / WMS / TMS
+      status: out_order_status 字典 code，如 CREATED / ALLOCATED / PICKING / PICKED / PACKED / SHIPPED / CANCELED
+      total_quantity: 单头汇总总件数
+      total_sku: 单头汇总 SKU 数
+      actual_ship_time: 实际发货时间
+      expected_ship_time: 要求发货时间
+      wave_id: 已加入的波次 id
+      consignee: 收件人姓名（个人信息）
+      shipping_province: 收件省
+      shipping_city: 收件市
+    metrics:
+      - {name: 出库单量, expr: "COUNT(*)", unit: 单}
+      - {name: 出库件数, expr: "SUM(total_quantity)", unit: 件}
+      - {name: 平均每单件数, expr: "AVG(total_quantity)", unit: 件}
+      - {name: 发货及时率, expr: "SUM(CASE WHEN actual_ship_time <= expected_ship_time THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)", unit: 比例}
+    guards:
+      - 统计发货量应过滤 status = 'SHIPPED'，或用 actual_ship_time 判断
+      - 按时间统计时明确用 create_time（下单）还是 actual_ship_time（发货）
+      - consignee / shipping_address / contact 是个人信息，回答里不要成批输出
+    aliases: [出库单, 出库, 发货单, 订单, 发货, 出库单量]
+    sample_q:
+      - 本周每天的发货单量
+      - 各货主出库件数排名
+      - 发货超时的出库单有多少
+
+  - name: wms_out_orders_items
+    cn: 出库单明细
+    domain: outorder
+    desc: 出库单的商品明细行
+    grain: 一行 = 一张出库单里的一个商品
+    pk: id
+    time: create_time
+    scope:
+      warehouse:
+        kind: exists
+        table: wms_out_orders
+        on_sql: "ps.id = {alias}.order_id"
+        column: warehouse_id
+      owner:
+        kind: exists
+        table: wms_out_orders
+        on_sql: "ps.id = {alias}.order_id"
+        column: owner_id
+    columns_note:
+      order_id: 关联 wms_out_orders.id
+      sku_id: 商品 id（出库侧叫 sku_id，入库侧叫 product_id，同一概念）
+      expected_quantity: 应发数量
+      allocated_quantity: 已分配数量
+      picked_quantity: 已拣数量
+      packed_quantity: 已打包数量
+      status: out_order_item 状态
+    metrics:
+      - {name: 应发件数, expr: "SUM(expected_quantity)", unit: 件}
+      - {name: 实拣件数, expr: "SUM(picked_quantity)", unit: 件}
+      - {name: SKU品项数, expr: "COUNT(*)", unit: 项}
+    guards:
+      - sku_id 关联 wms_products.id，不是 wms_products.sku 之类
+    aliases: [出库明细, 订单明细, 发货明细, 品项]
+    sample_q:
+      - 哪些 SKU 出库量最大
+      - 有分配但没拣完的明细有多少
+
+  - name: wms_out_orders_allocation
+    cn: 库存分配
+    domain: outorder
+    desc: 出库单占用的库存明细，一行表示某张单从某个储位某个批次占用了多少
+    grain: 一行 = 一张出库单明细对一个库存行的占用
+    pk: id
+    time: create_time
+    scope:
+      warehouse:
+        kind: exists
+        table: wms_storage_locations
+        on_sql: "ps.location_code = {alias}.location_code"
+        column: warehouse_id
+      owner:
+        kind: exists
+        table: wms_out_orders
+        on_sql: "ps.id = {alias}.order_id"
+        column: owner_id
+    columns_note:
+      order_item_id: 关联 wms_out_orders_items.id
+      sku_id: 商品 id
+      inventory_id: 关联 wms_inventory.id
+      allocated_quantity: 占用量
+      picked_quantity: 已拣量
+      status: 分配状态，拣货确认只处理 ALLOCATED 的行
+    metrics:
+      - {name: 占用量, expr: "SUM(allocated_quantity)", unit: 件}
+      - {name: 未拣量, expr: "SUM(allocated_quantity - picked_quantity)", unit: 件}
+    guards:
+      - 分配不动实物，只有拣货确认才扣 stock_quantity
+    aliases: [分配, 库存分配, 占用, 预占]
+    sample_q:
+      - 哪些储位的库存被占用最多
+
+  - name: wms_wave_master
+    cn: 波次
+    domain: wave
+    desc: 波次主表，把多张出库单合成一批作业，一次拣货覆盖多个订单
+    grain: 一行 = 一个波次
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: direct, column: warehouse_id}
+      owner:
+        kind: exists
+        table: wms_wave_sku_summary
+        on_sql: "ps.wave_id = {alias}.id"
+        column: owner_id
+    columns_note:
+      wave_no: 波次号
+      status: wave_status 字典 code，如 CREATED / PICKING / PICKED / PACKED / SHIPPED
+      total_orders: 波次内订单数
+      total_items: 波次内品项数
+      total_skus: 波次内 SKU 数
+      picked_quantity: 已拣件数
+      wave_rule_id: 命中的波次策略 id
+      pick_path: 拣货路径（储位顺序 JSON/字符串）
+    metrics:
+      - {name: 波次数, expr: "COUNT(*)", unit: 个}
+      - {name: 波次订单数, expr: "SUM(total_orders)", unit: 单}
+      - {name: 平均每波订单数, expr: "AVG(total_orders)", unit: 单}
+    guards:
+      - 一个波次不混货主（组波策略保证），但主表没有 owner_id，只能经 wms_wave_sku_summary 判定
+    aliases: [波次, 波次单, 组波, 拣货波次]
+    sample_q:
+      - 本周组了多少个波次
+      - 平均每个波次多少单
+
+  - name: wms_wave_sku_summary
+    cn: 波次SKU汇总
+    domain: wave
+    desc: 波次内按 SKU + 储位汇总的拣货清单，拣货任务按这张表生成
+    grain: 一行 = 一个波次里一个 SKU 在一个储位上的汇总
+    guards:
+      - 只覆盖「已组波」的库存，做全量出库排名/件数统计会漏掉没进波次的单，请用 wms_out_orders_items
+      - 本表一行是 SKU × 储位，不是 SKU × 订单，SUM 前先确认粒度
+      - 「拣货完成件数 / 作业量」要取 wms_tasks.completed_quantity（task_type = 'PICKING_TASK'），本表的 picked_quantity 是组波快照，不含未组波的单，也不含任务取消与重拣
+    pk: id
+    time: create_time
+    scope:
+      warehouse:
+        kind: exists
+        table: wms_wave_master
+        on_sql: "ps.id = {alias}.wave_id"
+        column: warehouse_id
+      owner: {kind: direct, column: owner_id}
+    columns_note:
+      sku_id: 商品 id
+      allocated_quantity: 该 SKU 在本波次的分配量
+      picked_quantity: 已拣量
+    metrics:
+      - {name: 应拣件数, expr: "SUM(allocated_quantity)", unit: 件}
+      - {name: 已拣件数, expr: "SUM(picked_quantity)", unit: 件}
+    aliases: [波次明细, 波次汇总, 拣货清单]
+    sample_q:
+      - 波次里拣货进度不到一半的有哪些
+
+  - name: wms_wave_strategy
+    cn: 波次策略
+    domain: wave
+    desc: 组波策略配置，按优先级匹配订单数量、SKU 数量、储区数等上下限
+    grain: 一行 = 一条组波策略
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    columns_note:
+      priority: 数字越小越先尝试，第一条命中即用
+      min_order_count / max_order_count: 订单数上下限
+      min_sku_items / max_sku_items: 品项数上下限
+      group_by_owner / group_by_carrier: 是否按货主/承运商分组
+      is_enabled: 是否启用
+    aliases: [波次策略, 组波规则, 波次规则]
+    sample_q:
+      - 现在启用了哪些波次策略
+
+  - name: wms_shortage_registration
+    cn: 缺货登记
+    domain: wave
+    desc: 拣货时发现库存不足的登记记录，需要后续补货或调整
+    grain: 一行 = 一次缺货登记
+    guards:
+      - 取货主**优先走 product_id → wms_products.owner_id**：本表有 100 条记录的 wave_sku_summary_id 为 NULL（历史/补录数据），经桥表取货主会把它们整批漏掉（实测 2 个货主 vs 5 个货主）
+      - wave_sku_summary_id 非空时它与货主是一致的（实测不一致记录为 0），可以用于按波次回溯，但不能作为取货主的唯一路径
+      - 不要绕 wms_wave_master → wms_out_orders 去找货主：一个波次有多张出库单，JOIN 会把 shortage_quantity 按单数放大（实测 13 被算成 23）
+    pk: id
+    time: create_time
+    scope:
+      warehouse:
+        kind: exists
+        table: wms_wave_master
+        on_sql: "ps.id = {alias}.wave_id"
+        column: warehouse_id
+      owner:
+        kind: exists
+        table: wms_wave_sku_summary
+        on_sql: "ps.id = {alias}.wave_sku_summary_id"
+        column: owner_id
+    columns_note:
+      shortage_quantity: 缺货数量
+      status: 处理状态，实际取值是中文「待处理」/「已处理」（还有少量 NULL）；系统里没有 PENDING/PROCESSED 这类英文值，按英文枚举查会返回 0 行
+      process_method: 处理方式
+    metrics:
+      - {name: 缺货件数, expr: "SUM(shortage_quantity)", unit: 件}
+      - {name: 缺货记录数, expr: "COUNT(*)", unit: 条}
+    aliases: [缺货, 缺货登记, 短拣, 库存不足]
+    sample_q:
+      - 这周缺货最多的是哪些 SKU
+
+  # ============================ 发货 ============================
+  - name: wms_shipment
+    cn: 包裹发货
+    domain: shipment
+    desc: 出库单打包后的包裹信息，一个出库单可能拆成多个包裹
+    grain: 一行 = 一个包裹
+    pk: id
+    time: create_time
+    scope:
+      warehouse:
+        kind: exists
+        table: wms_out_orders
+        on_sql: "ps.id = {alias}.order_id"
+        column: warehouse_id
+      owner:
+        kind: exists
+        table: wms_out_orders
+        on_sql: "ps.id = {alias}.order_id"
+        column: owner_id
+    columns_note:
+      shipment_no: 包裹号
+      order_id: 关联出库单
+      tracking_no: 运单号
+      carrier_id: 承运商 id，关联 wms_carrier.id
+      package_count: 包裹件数
+      actual_departure: 实际发出时间
+      status: 包裹状态
+    metrics:
+      - {name: 包裹数, expr: "COUNT(*)", unit: 个}
+      - {name: 包裹总重量, expr: "SUM(total_weight)", unit: kg}
+    aliases: [包裹, 发货包裹, 运单, 快递单]
+    sample_q:
+      - 各承运商发了多少包裹
+
+  - name: wms_shipment_detail
+    cn: 包裹明细
+    domain: shipment
+    desc: 包裹内包含的商品明细
+    grain: 一行 = 一个包裹里一个 SKU 的数量
+    guards:
+      - 本表是**包裹级**明细，只用于包裹查询；统计出库件数、按 SKU 排名请用 wms_out_orders_items.picked_quantity
+      - 不要 JOIN 本表后再 SUM 出库单头的 total_quantity，一单多包裹会成倍放大
+      - 本表没有货主字段，要按货主汇总需经 wms_out_orders
+      - 本表没有直接仓库字段，需经 wms_shipment → wms_out_orders 两跳，因此用 sql 形态的 scope 表达式
+    pk: id
+    time: create_time
+    scope:
+      warehouse:
+        kind: sql
+        expr: "EXISTS (SELECT 1 FROM wms_shipment s JOIN wms_out_orders o ON o.id = s.order_id WHERE s.id = {alias}.shipment_id AND o.warehouse_id = :scope_value)"
+      owner:
+        kind: exists
+        table: wms_out_orders
+        on_sql: "ps.id = {alias}.order_id"
+        column: owner_id
+    columns_note:
+      quantity: 包裹内该 SKU 数量
+    metrics:
+      - {name: 包裹内件数, expr: "SUM(quantity)", unit: 件}
+    aliases: [包裹明细, 包裹内容]
+    sample_q:
+      - 一个包裹平均装几件
+
+  # ============================ 主数据 ============================
+  - name: wms_warehouses
+    cn: 仓库
+    domain: base
+    desc: 仓库主数据
+    grain: 一行 = 一个仓库
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: self, column: id}
+      owner: {kind: global}
+    columns_note:
+      warehouse_name: 仓库名称，问句里的仓库名要和它匹配
+      status: 状态
+    aliases: [仓库, 仓, 库房]
+    sample_q:
+      - 现在有几个仓库
+
+  - name: wms_storage_zones
+    cn: 库区
+    domain: base
+    desc: 仓库内的库区（收货区、存储区、拣货区等）
+    grain: 一行 = 一个库区
+    guards:
+      - zone_name **不唯一**（A/B/C 这类名字在多个仓库重复出现），按 zone_name 分组会把不同仓的库区合并；要区分请用 zone_code 或 zone_id
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: direct, column: warehouse_id}
+      owner: {kind: global}
+    columns_note:
+      zone_type: 库区类型
+      is_sellable: 该库区是否存放可售品
+    aliases: [库区, 储区, 区域]
+    sample_q:
+      - 每个仓库有几个库区
+
+  - name: wms_storage_locations
+    cn: 储位
+    domain: base
+    desc: 具体货位，编码形如 Z1A-01-02，拣货路径按 巷道-排-列-层 排序
+    grain: 一行 = 一个储位
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: direct, column: warehouse_id}
+      owner: {kind: global}
+    columns_note:
+      location_code: 储位编码，库存和任务表用这个字符串关联，不是用 id
+      location_aisle: 巷道
+      location_rank: 排
+      location_line: 列
+      location_layer: 层
+      is_sellable: 是否可存可售品
+      location_capacity: 容量
+    aliases: [储位, 货位, 库位, 储位编码]
+    sample_q:
+      - 华东仓有多少个可售储位
+      - 储位利用率最高的是哪些
+
+  - name: wms_products
+    cn: 商品
+    domain: base
+    desc: 商品/SKU 主数据
+    grain: 一行 = 一个 SKU
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: direct, column: owner_id}
+    columns_note:
+      product_name: 商品名称
+      product_code: 商品编码/SKU 编码
+      product_barcode: 条码
+      shelf_life: 保质期天数
+      is_expiry_controlled: 是否管理效期，'1'/'0'
+      unit: 计量单位
+      maintenance_cycle: 养护周期
+      gross_weight: 毛重
+      volume: 体积
+    metrics:
+      - {name: SKU数, expr: "COUNT(*)", unit: 个}
+    guards:
+      - 商品表没有价格字段，问金额相关问题必须拒答
+    aliases: [商品, SKU, 货品, 品项, 物料, 商品档案]
+    sample_q:
+      - 现在有多少个 SKU
+      - 哪些商品管理效期
+
+  - name: wms_product_categories
+    cn: 商品类目
+    domain: base
+    desc: 商品类目树
+    grain: 一行 = 一个类目
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    columns_note:
+      parent_id: 父类目 id，顶层为空
+      has_child: 是否有子类目
+    aliases: [类目, 品类, 商品分类, 分类]
+    sample_q:
+      - 有哪些商品类目
+
+  - name: wms_product_brand
+    cn: 商品品牌
+    domain: base
+    desc: 品牌主数据
+    grain: 一行 = 一个品牌
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    aliases: [品牌, 商品品牌]
+    sample_q:
+      - 有几个品牌
+
+  - name: wms_product_images
+    cn: 商品图片
+    domain: base
+    desc: 商品图片附件
+    grain: 一行 = 一张图片
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner:
+        kind: exists
+        table: wms_products
+        on_sql: "ps.id = {alias}.product_id"
+        column: owner_id
+    aliases: [商品图片, 图片]
+    sample_q:
+      - 哪些商品没有主图
+
+  - name: wms_products_batchnum
+    cn: 商品批次
+    domain: base
+    desc: 商品可用批次号字典
+    grain: 一行 = 一个商品的一个批次号
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: direct, column: owner_id}
+    aliases: [批次, 批次号, 批次档案]
+    sample_q:
+      - 这个商品有哪些批次
+
+  - name: wms_cargo_owners
+    cn: 货主
+    domain: base
+    desc: 货主（第三方仓储的委托方）主数据
+    grain: 一行 = 一个货主
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: self, column: id}
+    columns_note:
+      owner_name: 货主名称，问句里的货主名要和它匹配
+      owner_code: 货主编码
+      status: 状态
+    aliases: [货主, 客户, 委托方, 商家]
+    sample_q:
+      - 有几个货主
+
+  - name: wms_carrier
+    cn: 承运商
+    domain: base
+    desc: 快递/物流承运商主数据
+    grain: 一行 = 一个承运商
+    guards:
+      - 主数据**严重不全**：本表只有 zhongtong/sf 两条（小写编码），而与它关联的 wms_out_orders.carrier_code 用的是 ZTO/SF/JD/YTO，大小写和命名都不一致，按编码等值关联只有 SF 能命中，其余为 NULL
+      - 所以「按承运商统计」请直接对 wms_out_orders.carrier_code 分组，不要 JOIN 本表取名称；JOIN 后按 carrier_name 分组会把 ZTO/JD/YTO 折进同一个 NULL 组，4 个承运商变 2 行
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    columns_note:
+      carrier_code: 承运商编码，出库单里存的是这个 code 不是 id
+      carrier_name: 承运商名称
+    aliases: [承运商, 快递公司, 物流商, 快递]
+    sample_q:
+      - 有哪些承运商
+
+  - name: wms_packaging_material
+    cn: 包材
+    domain: base
+    desc: 包装材料主数据（纸箱、气泡袋等）
+    grain: 一行 = 一种包材
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: direct, column: owner_id}
+    columns_note:
+      material_type: 包材类型
+    aliases: [包材, 包装材料, 纸箱]
+    sample_q:
+      - 有哪些包材
+
+  # ============================ IoT（仅 CRUD）============================
+  - name: wms_iot_device
+    cn: IoT设备
+    domain: iot
+    desc: 仓储 IoT 设备档案（温湿度、门禁等）
+    grain: 一行 = 一台设备
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    scope_note: 本表只有 warehouse_name 字符串，没有 warehouse_id，无法可靠做仓库范围过滤（已知限制，见 docs）
+    columns_note:
+      warehouse_name: 仓库名称字符串，不是 warehouse_id
+      device_status: device_status_dict，-1 未激活 / 0 离线 / 1 在线 / 2 禁用
+    aliases: [设备, IoT设备, 传感器]
+    sample_q:
+      - 有多少台设备离线
+
+  - name: wms_iot_alert_log
+    cn: IoT告警日志
+    domain: iot
+    desc: 设备告警记录
+    grain: 一行 = 一条告警
+    pk: id
+    time: alert_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    columns_note:
+      alert_level: 告警级别
+      process_status: 处理状态
+      warehouse_name: 仓库名称字符串
+    metrics:
+      - {name: 告警数, expr: "COUNT(*)", unit: 条}
+    aliases: [告警, 报警, 告警日志, 设备告警]
+    sample_q:
+      - 最近有哪些未处理的告警
+
+  - name: wms_iot_alert_rule
+    cn: IoT告警规则
+    domain: iot
+    desc: 告警规则配置
+    grain: 一行 = 一条规则
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    aliases: [告警规则, 报警规则]
+    sample_q:
+      - 启用了哪些告警规则
+
+  - name: wms_iot_monitor_config
+    cn: IoT监控配置
+    domain: iot
+    desc: 设备监控项配置
+    grain: 一行 = 一条监控配置
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    aliases: [监控配置, 监控项]
+    sample_q:
+      - 有哪些监控项
+
+  - name: wms_iot_product
+    cn: IoT产品
+    domain: iot
+    desc: IoT 产品（设备型号所属产品）
+    grain: 一行 = 一个产品
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    aliases: [IoT产品, 设备产品]
+    sample_q:
+      - 有哪些 IoT 产品
+
+  - name: wms_iot_product_model
+    cn: IoT产品型号
+    domain: iot
+    desc: IoT 产品型号与指令定义
+    grain: 一行 = 一个型号
+    pk: id
+    time: create_time
+    scope:
+      warehouse: {kind: global}
+      owner: {kind: global}
+    aliases: [IoT型号, 设备型号]
+    sample_q:
+      - 有哪些设备型号

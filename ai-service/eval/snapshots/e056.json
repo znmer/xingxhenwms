@@ -1,0 +1,1 @@
+{"sql": "SELECT ROUND(SUM(defective_quantity)/NULLIF(SUM(received_quantity),0),4) AS v FROM wms_stock_in_order_items", "columns": ["v"], "rows": [[0.0052]]}

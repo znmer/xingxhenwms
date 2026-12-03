@@ -1,0 +1,1 @@
+{"sql": "SELECT operator AS k, COUNT(*) AS v FROM wms_tasks WHERE operator IS NOT NULL GROUP BY operator ORDER BY k", "columns": ["k", "v"], "rows": [["1955914196101120002", 2], ["e9ca23d68d884d4ebb19d07889727dae", 52], ["张伟", 2058], ["李娜", 1986], ["王强", 2111], ["赵敏", 2034], ["陈刚", 2039]]}

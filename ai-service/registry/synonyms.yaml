@@ -1,0 +1,94 @@
+# 语义层 · 同义词与能力边界
+#
+# 两个作用：
+#   1. 把用户口语映射到物理表/列，让检索能命中（"现货"→wms_inventory，"短拣"→shortage_registration）
+#   2. 定义「这个系统答不了什么」，这是拒答的依据 —— 拒答比瞎答重要，也比瞎答难做
+
+synonyms:
+  tables:
+    wms_inventory: [库存, 库存余量, 在库, 现货, 存货, 库存明细, 库存分布, 库存情况]
+    wms_inventory_trans: [库存流水, 出入库流水, 库存变动, 库存台账, 流水明细, 进出存]
+    wms_stock_in_orders: [入库单, 入库, 收货单, asn, 到货通知, 到货单]
+    wms_stock_in_order_items: [入库明细, 收货明细]
+    wms_out_orders: [出库单, 出库, 发货单, 订单, 发货, 履约单]
+    wms_out_orders_items: [出库明细, 订单明细, 品项]
+    wms_out_orders_allocation: [分配, 占用, 预占, 库存占用]
+    wms_wave_master: [波次, 组波, 拣货波次]
+    wms_wave_sku_summary: [波次明细, 拣货清单]
+    wms_wave_strategy: [波次策略, 组波规则]
+    wms_shortage_registration: [缺货, 缺货登记, 短拣, 少货]
+    wms_shipment: [包裹, 发货包裹, 运单, 快递单]
+    wms_tasks: [任务, 作业任务, 仓内任务, 拣货任务, 上架任务, 收货任务]
+    wms_tasks_records: [作业记录, 操作记录]
+    wms_products: [商品, sku, 货品, 品项, 物料]
+    wms_cargo_owners: [货主, 客户, 委托方, 商家]
+    wms_warehouses: [仓库, 仓, 库房, 仓间]
+    wms_storage_locations: [储位, 货位, 库位, 储位编码]
+    wms_storage_zones: [库区, 储区]
+    wms_carrier: [承运商, 快递公司, 物流商, 快递]
+    wms_iot_alert_log: [告警, 报警, 设备告警]
+    wms_iot_device: [设备, 传感器, iot设备]
+
+  columns:
+    available_quantity: [可用, 可用量, 能用的库存, 可分配]
+    stock_quantity: [在库, 实物, 总库存]
+    allocated_quantity: [已分配, 占用, 锁定量]
+    expiry_date: [效期, 临期, 到期, 过期]
+    batch_number: [批次, 批号]
+    location_code: [储位, 货位, 库位]
+    total_quantity: [件数, 数量, 总件数]
+    actual_ship_time: [发货时间, 实际发货, 发出时间]
+    expected_ship_time: [要求发货时间, 承诺发货, 交期]
+    completed_at: [完成时间, 完工时间]
+    task_status: [任务状态, 作业状态]
+    operator: [作业员, 操作员, 拣货员, 理货员, 人]
+    is_sellable: [可售, 良品, 正品, 不良品]
+    shortage_quantity: [缺货数量, 少拣]
+    wave_rule_id: [策略, 命中策略]
+
+  # 口语 → 枚举值的映射（用户说中文，库里存 code）
+  values:
+    status: 见 registry/dicts.yaml，生成 SQL 时必须把中文翻成对应字典 code
+    "已发货": SHIPPED
+    "已取消": CANCELED
+    "拣选中": PICKING
+    "已拣货": PICKED
+    "已打包": PACKED
+    "分配失败": ALLOCATED_FAILED
+    收货中: RECEIVING
+    上架完成: PUTAWAYED
+    已关闭: CLOSED
+    已作废: CANCELED
+
+# 话题守卫用词：这些是仓储作业里的「动作/状态/指标」词，不一定出现在表名或列名里。
+# 不补这一层，问「破损件数占实收件数的比例」会被守卫误判成域外问题而拒答（实测踩过）。
+guard_terms:
+  [破损, 实收, 应收, 应到, 上架, 下架, 库龄, 短收, 超收, 短拣, 超拣, 拦截, 补货,
+   盘点, 对账, 移库, 复核, 装箱, 库容, 拣选, 装车, 发运, 签收, 退货, 拒收, 装箱率]
+
+# 能力边界：系统里没有的数据，明确拒答，不许编
+unsupported:
+  - topic: 金额类问题
+    patterns: [金额, 价值, 客单价, gmv, 销售额, 营收, 毛利, 成本, 售价, 货款, 单价]
+    reason: 本系统是仓储执行系统，全部 32 张业务表里没有任何价格、金额、成本字段（已核验 609 列）。
+    suggest: 可以问件数、单量、周转天数等作业量指标；金额类指标需要对接订单/财务系统。
+
+  - topic: 客户收货信息批量导出
+    patterns: [所有收件人, 收货人列表, 导出客户电话, 收货地址清单]
+    reason: 收件人姓名、电话、地址属于个人信息，不支持批量导出。
+    suggest: 可以按单号查单条明细，或在明细页查看。
+
+  - topic: 人员绩效与工时
+    patterns: [工时, 考勤, 绩效工资, 加班, 排班]
+    reason: 作业记录里有 operator 字段，但没有工时、考勤、薪资数据。
+    suggest: 可以统计每个作业员完成的任务数和件数。
+
+  - topic: 供应商与采购
+    patterns: [供应商, 采购价, 采购单, 询价]
+    reason: 本系统只做仓内执行，不含采购与供应商主数据。
+    suggest: 入库单可以按到货来源单号追溯，但没有采购侧信息。
+
+  - topic: 温湿度等传感明细
+    patterns: [温度曲线, 湿度值, 传感数据]
+    reason: IoT 模块目前只有设备档案与告警日志，没有历史时序数据表。
+    suggest: 可以查告警记录与设备在线状态。

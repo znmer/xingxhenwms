@@ -1,0 +1,1 @@
+{"sql": "SELECT c.category_name AS k, COUNT(*) AS v FROM wms_products p JOIN wms_product_categories c ON c.id=p.category_id GROUP BY c.category_name ORDER BY k", "columns": ["k", "v"], "rows": [["女装", 1], ["服装鞋帽", 1], ["纯净水", 4]]}

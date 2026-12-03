@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(*) AS v FROM wms_cargo_owners", "columns": ["v"], "rows": [[8]]}

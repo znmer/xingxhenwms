@@ -1,0 +1,1 @@
+{"sql": "SELECT ROUND(SUM(total_shelved_quantity)/NULLIF(SUM(total_received_quantity),0),4) AS v FROM wms_stock_in_orders", "columns": ["v"], "rows": [[0.8093]]}

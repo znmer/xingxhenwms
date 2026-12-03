@@ -1,0 +1,1 @@
+{"sql": "SELECT ROUND(SUM(CASE WHEN status='CLOSED' THEN 1 ELSE 0 END)/NULLIF(COUNT(*),0), 4) AS v FROM wms_stock_in_orders", "columns": ["v"], "rows": [[0.5453]]}

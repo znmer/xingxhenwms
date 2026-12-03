@@ -1,0 +1,1 @@
+{"sql": "SELECT p.product_code AS k, SUM(t.completed_quantity) AS v FROM wms_tasks t JOIN wms_products p ON p.id = t.product_id WHERE t.task_type = 'PICKING_TASK' GROUP BY p.product_code ORDER BY v DESC LIMIT 5", "columns": ["k", "v"], "rows": [["LM2196", 736.0], ["LM2225", 290.0], ["SIM-SKU-0043", 287.0], ["SIM-SKU-0234", 286.0], ["SIM-SKU-0201", 279.0]]}

@@ -1,0 +1,1 @@
+{"sql": "SELECT SUM(i.available_quantity) AS v FROM wms_inventory i JOIN wms_warehouses w ON w.id = i.warehouse_id WHERE w.warehouse_name = 'SIM华东仓'", "columns": ["v"], "rows": [[47989.0]]}

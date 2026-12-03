@@ -1,0 +1,1 @@
+{"sql": "SELECT SUM(completed_quantity) / NULLIF(SUM(quantity), 0) AS v FROM wms_tasks WHERE task_type = 'PICKING_TASK'", "columns": ["v"], "rows": [[0.9962]]}

@@ -1,0 +1,1 @@
+{"sql": "SELECT AVG(total_received_quantity) AS v FROM wms_stock_in_orders WHERE status = 'CLOSED'", "columns": ["v"], "rows": [[444.8781]]}

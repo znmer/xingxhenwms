@@ -1,0 +1,1 @@
+{"sql": "SELECT ROUND(SUM(CASE WHEN actual_ship_time IS NOT NULL AND expected_ship_time IS NOT NULL AND actual_ship_time<=expected_ship_time THEN 1 ELSE 0 END)/NULLIF(COUNT(*),0),4) AS v FROM wms_out_orders WHERE actual_ship_time IS NOT NULL", "columns": ["v"], "rows": [[0.3404]]}

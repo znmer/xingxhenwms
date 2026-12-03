@@ -1,0 +1,1 @@
+{"sql": "SELECT w.warehouse_name AS k, COUNT(l.id) AS v FROM wms_warehouses w LEFT JOIN wms_storage_locations l ON l.warehouse_id=w.id GROUP BY w.warehouse_name ORDER BY k", "columns": ["k", "v"], "rows": [["SIM华东仓", 40], ["SIM华北仓", 40], ["中原01号仓库", 4], ["中原02号仓库", 3], ["中原03号仓库", 0], ["中原04号仓库", 0], ["北京昌平01号仓库", 0]]}

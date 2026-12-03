@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(*) AS v FROM wms_out_orders WHERE status='ALLOCATED_FAILED'", "columns": ["v"], "rows": [[115]]}

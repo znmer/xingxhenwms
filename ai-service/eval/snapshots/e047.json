@@ -1,0 +1,1 @@
+{"sql": "SELECT o.owner_name AS k, ROUND(SUM(CASE WHEN t.actual_ship_time<=t.expected_ship_time THEN 1 ELSE 0 END)/NULLIF(COUNT(*),0),4) AS v FROM wms_out_orders t JOIN wms_cargo_owners o ON o.id=t.owner_id WHERE t.actual_ship_time IS NOT NULL GROUP BY o.owner_name ORDER BY k", "columns": ["k", "v"], "rows": [["SIM优选贸易", 0.3534], ["SIM华东供应链", 0.3291], ["SIM跨境直邮", 0.3388]]}

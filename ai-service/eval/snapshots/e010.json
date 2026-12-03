@@ -1,0 +1,1 @@
+{"sql": "SELECT COUNT(DISTINCT batch_number) AS v FROM wms_inventory WHERE batch_number IS NOT NULL AND batch_number <> ''", "columns": ["v"], "rows": [[655]]}
