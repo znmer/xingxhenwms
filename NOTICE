@@ -1,0 +1,15 @@
+星宸 WMS · AI 问数助手
+Copyright 2026 徐臻昊 (Zhenhao Xu)
+
+本项目的业务模块（backend/jeecg-module-wms）、AI 服务（ai-service）、
+前端定制页面与全部文档为原创实现，遵循 Apache License 2.0。
+
+本项目基于 JeecgBoot 3.8.1 二次开发：
+  https://github.com/jeecg-boot/jeecg-boot
+  Copyright 2019-2026 JEECG 开源社区，遵循 Apache License 2.0。
+
+frontend/ 与 backend/ 下的部分目录保留了 JeecgBoot 上游代码与文档，
+其版权归原项目所有，未做删除或改写。
+
+演示数据说明：backend/db/ 下的 SQL 与库内业务数据为**合成数据**，
+仅用于演示与评测，不含任何真实客户、订单或个人信息。

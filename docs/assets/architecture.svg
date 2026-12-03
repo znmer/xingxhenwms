@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" font-family="PingFang SC, Microsoft YaHei, Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309"/>
+    </marker>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="700" fill="#ffffff"/>
+
+  <!-- ============ 前端 ============ -->
+  <g filter="url(#soft)">
+    <rect x="34" y="196" width="176" height="132" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  </g>
+  <text x="122" y="226" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">浏览器 / 前端</text>
+  <text x="122" y="250" text-anchor="middle" font-size="11.5" fill="#64748b">Vue3 + Vite :3100</text>
+  <text x="122" y="270" text-anchor="middle" font-size="11.5" fill="#64748b">Ant Design Vue</text>
+  <text x="122" y="298" text-anchor="middle" font-size="10.5" fill="#94a3b8">对话卡片 / SQL / 引用 / trace</text>
+
+  <!-- 前端 → AI -->
+  <path d="M 210 240 C 250 240 258 200 296 200" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrowBlue)"/>
+  <text x="236" y="186" font-size="10.5" fill="#2563eb">/ai-api</text>
+
+  <!-- 前端 → WMS（正下方） -->
+  <path d="M 122 328 L 122 366" fill="none" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="132" y="352" font-size="10.5" fill="#64748b">/jeecgboot</text>
+
+  <!-- ============ WMS 后端 ============ -->
+  <g filter="url(#soft)">
+    <rect x="34" y="372" width="176" height="104" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  </g>
+  <text x="122" y="400" text-anchor="middle" font-size="13" font-weight="600" fill="#0f172a">WMS 业务后端</text>
+  <text x="122" y="421" text-anchor="middle" font-size="11.5" fill="#64748b">JeecgBoot :8080</text>
+  <text x="122" y="441" text-anchor="middle" font-size="11" fill="#64748b">32 表 · 295 接口</text>
+  <text x="122" y="461" text-anchor="middle" font-size="10.5" fill="#94a3b8">MyBatis-Plus</text>
+
+  <!-- ============ AI 服务 ============ -->
+  <rect x="300" y="86" width="556" height="520" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <text x="322" y="116" font-size="14.5" font-weight="700" fill="#0f172a">AI 服务 :8000</text>
+  <text x="440" y="116" font-size="11" fill="#64748b">FastAPI · 单进程 · 同步调用</text>
+
+  <!-- 前置 -->
+  <rect x="322" y="130" width="240" height="30" rx="15" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="442" y="150" text-anchor="middle" font-size="11.5" fill="#b91c1c">① 安全前置拦截（12ms 直接拒）</text>
+  <path d="M 566 145 L 596 145" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <rect x="600" y="130" width="234" height="30" rx="15" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="717" y="150" text-anchor="middle" font-size="11.5" fill="#1d4ed8">② 意图路由 query / rag / agent</text>
+
+  <!-- 车道 1：查数 -->
+  <rect x="322" y="176" width="512" height="112" rx="10" fill="#ffffff" stroke="#dbeafe"/>
+  <rect x="322" y="176" width="4" height="112" rx="2" fill="#2563eb"/>
+  <text x="338" y="198" font-size="12.5" font-weight="600" fill="#1e3a8a">查数 · NL2SQL</text>
+  <text x="442" y="198" font-size="10.5" fill="#94a3b8">自然语言 → 只读 SQL → 表格 + 结论</text>
+  <g font-size="10.5" fill="#334155">
+    <rect x="336" y="212" width="112" height="26" rx="6" fill="#eff6ff" stroke="#c7d2fe"/><text x="392" y="229" text-anchor="middle">检索 Top-5 表</text>
+    <rect x="458" y="212" width="104" height="26" rx="6" fill="#eff6ff" stroke="#c7d2fe"/><text x="510" y="229" text-anchor="middle">生成 SQL</text>
+    <rect x="572" y="212" width="128" height="26" rx="6" fill="#eff6ff" stroke="#c7d2fe"/><text x="636" y="229" text-anchor="middle">AST 校验 + 注入</text>
+    <rect x="710" y="212" width="110" height="26" rx="6" fill="#eff6ff" stroke="#c7d2fe"/><text x="765" y="229" text-anchor="middle">只读执行</text>
+  </g>
+  <text x="336" y="262" font-size="10.5" fill="#64748b">语义层 32 表 · 68 join · 23 指标；sqlglot 只放行单条 SELECT，并在语法树上加 EXISTS 行权限</text>
+  <text x="336" y="278" font-size="10.5" fill="#64748b">执行失败时带错误信息自修复，2 次不成功转降级模板（标 degraded）</text>
+
+  <!-- 车道 2：问答 -->
+  <rect x="322" y="298" width="512" height="112" rx="10" fill="#ffffff" stroke="#ccfbf1"/>
+  <rect x="322" y="298" width="4" height="112" rx="2" fill="#0f766e"/>
+  <text x="338" y="320" font-size="12.5" font-weight="600" fill="#134e4a">问答 · RAG</text>
+  <text x="420" y="320" font-size="10.5" fill="#94a3b8">SOP 检索问答，无据拒答</text>
+  <g font-size="10.5" fill="#334155">
+    <rect x="336" y="334" width="108" height="26" rx="6" fill="#f0fdfa" stroke="#99f6e4"/><text x="390" y="351" text-anchor="middle">标题层级切分</text>
+    <rect x="454" y="334" width="118" height="26" rx="6" fill="#f0fdfa" stroke="#99f6e4"/><text x="513" y="351" text-anchor="middle">BM25 + 向量</text>
+    <rect x="582" y="334" width="100" height="26" rx="6" fill="#f0fdfa" stroke="#99f6e4"/><text x="632" y="351" text-anchor="middle">重排 + 门控</text>
+    <rect x="692" y="334" width="126" height="26" rx="6" fill="#f0fdfa" stroke="#99f6e4"/><text x="755" y="351" text-anchor="middle">强制引用 [1][2]</text>
+  </g>
+  <text x="336" y="384" font-size="10.5" fill="#64748b">16 篇 SOP / 68 块；重排不可用时退化为融合分，不伪造分数</text>
+  <text x="336" y="400" font-size="10.5" fill="#64748b">三档门控：高置信作答 / 勉强作答并标注 / 直接拒答并说明缺什么</text>
+
+  <!-- 车道 3：Agent -->
+  <rect x="322" y="420" width="512" height="112" rx="10" fill="#ffffff" stroke="#fde68a"/>
+  <rect x="322" y="420" width="4" height="112" rx="2" fill="#b45309"/>
+  <text x="338" y="442" font-size="12.5" font-weight="600" fill="#78350f">多步 · Agent</text>
+  <text x="434" y="442" font-size="10.5" fill="#94a3b8">Plan-and-Execute，一次列全计划</text>
+  <g font-size="10.5" fill="#334155">
+    <rect x="336" y="456" width="120" height="26" rx="6" fill="#fffbeb" stroke="#fde68a"/><text x="396" y="473" text-anchor="middle">一次规划全计划</text>
+    <rect x="466" y="456" width="128" height="26" rx="6" fill="#fffbeb" stroke="#fde68a"/><text x="530" y="473" text-anchor="middle">并发跑读工具</text>
+    <rect x="604" y="456" width="104" height="26" rx="6" fill="#fffbeb" stroke="#fde68a"/><text x="656" y="473" text-anchor="middle">一次汇总</text>
+    <rect x="718" y="456" width="100" height="26" rx="6" fill="#fef2f2" stroke="#fecaca"/><text x="768" y="473" text-anchor="middle">写操作待确认</text>
+  </g>
+  <text x="336" y="506" font-size="10.5" fill="#64748b">6 个读工具（确定性 SQL）+ 2 个写工具；写走 REST，先干跑再一次性 token 确认</text>
+  <text x="336" y="522" font-size="10.5" fill="#64748b">2~3 次模型往返，P95 3.4s；只有失败才补一轮，不做「看一眼再决定」</text>
+
+  <!-- 语义层条 -->
+  <rect x="322" y="542" width="512" height="46" rx="8" fill="#f1f5f9" stroke="#e2e8f0"/>
+  <text x="338" y="562" font-size="11" font-weight="600" fill="#334155">语义层 registry/</text>
+  <text x="338" y="579" font-size="10.5" fill="#64748b">tables 32 · joins 68 · metrics 23 · synonyms · fewshot 15 · principals</text>
+  <text x="700" y="568" font-size="10" fill="#94a3b8">人写的「业务说明书」</text>
+
+  <!-- ============ 右侧依赖 ============ -->
+  <g filter="url(#soft)">
+    <rect x="900" y="110" width="264" height="104" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <text x="920" y="136" font-size="13" font-weight="600" fill="#0f172a">MySQL xingchenwms :3306</text>
+  <text x="920" y="157" font-size="11" fill="#64748b">业务数据唯一真身，32 张 wms_* 表</text>
+  <text x="920" y="176" font-size="11" fill="#b91c1c">AI 侧只用 ai_readonly（仅 SELECT）</text>
+  <text x="920" y="195" font-size="10.5" fill="#94a3b8">与页面读的是同一个库</text>
+
+  <g filter="url(#soft)">
+    <rect x="900" y="248" width="264" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <text x="920" y="274" font-size="13" font-weight="600" fill="#0f172a">向量库</text>
+  <text x="920" y="295" font-size="11" fill="#64748b">SQLite（默认，零依赖）</text>
+  <text x="920" y="314" font-size="11" fill="#64748b">pgvector（可选，docker compose）</text>
+  <text x="920" y="331" font-size="10.5" fill="#94a3b8">data/kb.sqlite3 · 68 chunk</text>
+
+  <g filter="url(#soft)">
+    <rect x="900" y="374" width="264" height="104" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <text x="920" y="400" font-size="13" font-weight="600" fill="#0f172a">大模型</text>
+  <text x="920" y="421" font-size="11" fill="#64748b">SQL / 回答 / 规划：DeepSeek</text>
+  <text x="920" y="440" font-size="11" fill="#64748b">嵌入 / 重排：智谱（可换）</text>
+  <text x="920" y="459" font-size="10.5" fill="#94a3b8">全部走 OpenAI 兼容协议，配 .env 即可换</text>
+
+  <g filter="url(#soft)">
+    <rect x="900" y="512" width="264" height="76" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <text x="920" y="538" font-size="13" font-weight="600" fill="#0f172a">评测与留痕</text>
+  <text x="920" y="558" font-size="11" fill="#64748b">120 核心 + 26 对抗 + 40 held-out</text>
+  <text x="920" y="576" font-size="10.5" fill="#94a3b8">每条请求落 trace，可回放</text>
+
+  <!-- 连线：AI → 依赖 -->
+  <path d="M 856 200 L 896 176" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+  <path d="M 856 340 L 896 300" fill="none" stroke="#0f766e" stroke-width="1.5" marker-end="url(#arrowTeal)"/>
+  <path d="M 856 440 L 896 430" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrowAmber)"/>
+  <path d="M 856 520 L 896 540" fill="none" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <!-- 图例 -->
+  <text x="34" y="664" font-size="10.5" fill="#94a3b8">实线 = 一次请求的主要路径。AI 服务与 WMS 后端互不调用，只共享同一个 MySQL：AI 走只读账号，后端走业务账号。</text>
+</svg>

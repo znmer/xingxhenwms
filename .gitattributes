@@ -1,0 +1,16 @@
+# 让 shell 脚本在 Windows 上拉下来也能跑，避免 CRLF 把 shebang 弄坏
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+*.jar      binary
+*.sqlite3  binary
+*.png      binary
+*.jpg      binary
+*.svg      text
+
+# 评测数据集按行存储，避免 diff 时整段重排
+*.jsonl text eol=lf

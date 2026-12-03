@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ai-service-tests:
+    name: ai-service 单测（离线）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ai-service/requirements.txt
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      # 这 54 个用例全部离线：不连 MySQL、不调模型。
+      # 覆盖 AST 只读校验、权限注入、语义层 YAML 合法性、路由安全前置、Agent 编排。
+      - name: 跑单测
+        run: python -m pytest -q
+
+      - name: 校验语义层 YAML 可加载
+        run: python -c "from app.registry import get_registry; r=get_registry(); print(f'tables={len(r.tables)} joins={len(r.joins)} metrics={len(r.metrics)}')"
