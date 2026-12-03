@@ -1,7 +1,7 @@
 import md5 from 'md5';
 // 签名密钥串（前后端必须一致，对应后端 jeecg.signatureSecret）
 // 生产环境请通过 VITE_GLOB_SIGNATURE_SECRET 覆盖，不要沿用仓库里的默认值
-const signatureSecret = import.meta.env.VITE_GLOB_SIGNATURE_SECRET || 'be178737e757db0f37e91e2736ac98ca733d165d65a13dfcd6b0a8196400f2bc';
+const signatureSecret = import.meta.env.VITE_GLOB_SIGNATURE_SECRET || 'dd05f1c54d63749eda95f9fa6d49v442a';
 
 export default class signMd5Utils {
   /**

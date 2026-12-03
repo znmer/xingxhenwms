@@ -80,7 +80,7 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       # JWT 签名密钥，生产必须换成随机值，否则 token 可被伪造
-      JEECG_SIGNATURE_SECRET: ${JEECG_SIGNATURE_SECRET:-be178737e757db0f37e91e2736ac98ca733d165d65a13dfcd6b0a8196400f2bc}
+      JEECG_SIGNATURE_SECRET: ${JEECG_SIGNATURE_SECRET:-dd05f1c54d63749eda95f9fa6d49v442a}
     ports:
       - "8080:8080"
     networks:

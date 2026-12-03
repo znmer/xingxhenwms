@@ -33,7 +33,7 @@ REDIS_PORT = int(os.environ.get("WMS_REDIS_PORT", "6379"))
 # 必须与后端 jeecg.signatureSecret 一致；优先读环境变量，避免把真实密钥写进仓库
 SIGNATURE_SECRET = os.environ.get(
     "JEECG_SIGNATURE_SECRET",
-    "be178737e757db0f37e91e2736ac98ca733d165d65a13dfcd6b0a8196400f2bc",
+    "dd05f1c54d63749eda95f9fa6d49v442a",
 )
 TOKEN = None
 
